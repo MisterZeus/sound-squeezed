@@ -30,9 +30,14 @@ export function bandLengths(slice) {
   });
 }
 
-/** Round loudnesses to steps of so many decibels. */
-export const roundLoudness = (lengths, step) =>
-  lengths.map(v => (v < 1e-5 ? 0 : 10 ** ((Math.round((20 * Math.log10(v)) / step) * step) / 20)));
+/**
+ * Round loudnesses to steps of so many decibels. It's the average level of a
+ * band's pitches that lands on a step, so that all bands share one set of steps.
+ */
+export const roundLoudness = (lengths, step) => lengths.map((v, b) => {
+  const average = v / Math.sqrt(bandSize(b));
+  return v < 1e-5 ? 0 : (v / average) * 10 ** ((Math.round((20 * Math.log10(average)) / step) * step) / 20);
+});
 
 /** Noise with each band at the given loudness, and nothing else of the sound. */
 export function loudnessOnly(slices, step) {

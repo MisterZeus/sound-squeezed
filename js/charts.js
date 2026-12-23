@@ -6,7 +6,7 @@ import { BANDS, EDGES } from "./codec.js";
 export function colours(element) {
   const style = getComputedStyle(element);
   const get = name => style.getPropertyValue(`--${name}`).trim();
-  return { fg: get("fg"), bg: get("bg"), muted: get("muted"), line: get("line"), faint: get("faint"),
+  return { fg: get("fg"), bg: get("bg"), muted: get("muted"), line: get("line"), faint: get("faint"), grid: get("grid"),
     accent: get("accent"), second: get("second"), font: style.fontFamily };
 }
 

@@ -147,6 +147,21 @@ def pulse_counting(b):
     assert got == [[4, 18, 688], 7], got
 
 
+@check
+def loudness_lands_on_the_grid(b):
+    page = b.open(bypass_csp=True)
+    worst = codec(page, """let worst = 0;
+      for (const step of [1.5, 3, 6, 12]) for (const slice of c.toPitches(music).slice(100, 140)) {
+        m.roundLoudness(m.bandLengths(slice), step).forEach((v, b) => {
+          if (!v) return;
+          const steps = 20 * Math.log10(v / Math.sqrt(m.bandSize(b))) / step;
+          worst = Math.max(worst, Math.abs(steps - Math.round(steps)));
+        });
+      }
+      return worst;""")
+    assert worst < 0.001, f"{worst} of a step off a grid line"
+
+
 # --- the page --------------------------------------------------------------------
 
 @check

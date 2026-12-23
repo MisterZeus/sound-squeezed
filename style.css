@@ -10,6 +10,7 @@
   --ink: #2259b5;             /* the title and wave in the header */
   --second: #c2540a;          /* the other colour in charts */
   --faint: #e4e8f1;           /* shading behind charts */
+  --grid: #8888904d;          /* see-through lines across charts */
   /* The parts of a packet (section 9). Always beside a label. */
   --part-label: #257de0;
   --part-switches: #f47230;
@@ -35,6 +36,7 @@
     --ink: #5b95ee;
     --second: #f08a4b;
     --faint: #262a35;
+    --grid: #a0a0aa4d;
     --part-label: #338ced;
     --part-switches: #e76624;
     --part-loud: #00a888;

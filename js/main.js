@@ -59,7 +59,7 @@ const SECTIONS = {
   bands: {
     type: BandSection,
     versions: { original: "Original", bands: "Loudness only" },
-    charts: [{ name: "bands", label: "The pitches in one slice, with a level drawn across each band", caption: "Bars are pitches. Each blue line is one band's loudness." }],
+    charts: [{ name: "bands", label: "The pitches in one slice, with a level drawn across each band", caption: "Bars are pitches. Each blue line is one band's loudness, rounded to the nearest grey line." }],
     controls: [{ kind: "select", key: "step", label: "Rounded to", options: [["1.5", "1.5 dB: fine"], ["3", "3 dB"], ["6", "6 dB: what Opus sends first"], ["12", "12 dB: very coarse"]] }],
     readout: [["numbers", "Numbers for each slice"], ["second", "Numbers a second"]],
     state: { ...start, method: "bands", step: "3" },
