@@ -1,0 +1,177 @@
+diff --git a/celt/bands.c b/celt/bands.c
+index afde197..6b04657 100644
+--- a/celt/bands.c
++++ b/celt/bands.c
+@@ -41,6 +41,7 @@
+ #include "mathops.h"
+ #include "rate.h"
+ #include "quant_bands.h"
++#include "trace.h"
+ #include "pitch.h"
+ 
+ int hysteresis_decision(opus_val16 val, const opus_val16 *thresholds, const opus_val16 *hysteresis, int N, int prev)
+@@ -1107,6 +1108,7 @@ static unsigned quant_partition(struct band_ctx *ctx, celt_norm *X,
+       if (q!=0)
+       {
+          int K = get_pulses(q);
++         if (!encode) trace.pulses[i] += K;
+ 
+          /* Finally do the actual quantization */
+          if (encode)
+@@ -1134,6 +1136,10 @@ static unsigned quant_partition(struct band_ctx *ctx, celt_norm *X,
+       } else {
+          /* If there's no pulse, fill the band anyway */
+          int j;
++         if (!encode) {
++            trace.filled[i] += N;
++            if (nofill) fill = 0;
++         }
+          if (ctx->resynth)
+          {
+             unsigned cm_mask;
+@@ -1906,6 +1912,7 @@ void quant_all_bands(int encode, const CELTMode *m, int start, int end,
+          }
+          y_cm = x_cm;
+       }
++      if (!encode && i < BANDS) trace.bits[i] = (int)ec_tell_frac(ec) - tell;
+       collapse_masks[i*C+0] = (unsigned char)x_cm;
+       collapse_masks[i*C+C-1] = (unsigned char)y_cm;
+       balance += pulses[i] + tell;
+diff --git a/celt/celt_decoder.c b/celt/celt_decoder.c
+index aba91c1..1206acb 100644
+--- a/celt/celt_decoder.c
++++ b/celt/celt_decoder.c
+@@ -50,6 +50,11 @@
+ #include <stdarg.h>
+ #include "celt_lpc.h"
+ #include "vq.h"
++#include "trace.h"
++
++/* Note how much of the packet has been read by the end of a stage. */
++#define STAGE(k) (trace.total[k] = (int)ec_tell_frac(dec), trace.raw[k] = (int)dec->end_offs*8 - dec->nend_bits)
++#define LOUDNESS(to) do { int b_; for (b_=0;b_<end;b_++) trace.to[b_] = oldBandE[b_] + eMeans[b_]; } while (0)
+ 
+ #ifdef ENABLE_DEEP_PLC
+ #include "lpcnet.h"
+@@ -1310,6 +1315,7 @@ int celt_decode_with_ec_dred(CELTDecoder * OPUS_RESTRICT st, const unsigned char
+ 
+    total_bits = len*8;
+    tell = ec_tell(dec);
++   STAGE(0);
+ 
+    if (tell >= total_bits)
+       silence = 1;
+@@ -1324,6 +1330,7 @@ int celt_decode_with_ec_dred(CELTDecoder * OPUS_RESTRICT st, const unsigned char
+       dec->nbits_total+=tell-ec_tell(dec);
+    }
+ 
++   STAGE(1);
+    postfilter_gain = 0;
+    postfilter_pitch = 0;
+    postfilter_tapset = 0;
+@@ -1342,6 +1349,7 @@ int celt_decode_with_ec_dred(CELTDecoder * OPUS_RESTRICT st, const unsigned char
+       tell = ec_tell(dec);
+    }
+ 
++   STAGE(2);
+    if (LM > 0 && tell+3 <= total_bits)
+    {
+       isTransient = ec_dec_bit_logp(dec, 3);
+@@ -1388,10 +1396,13 @@ int celt_decode_with_ec_dred(CELTDecoder * OPUS_RESTRICT st, const unsigned char
+          }
+       } while (++c<2);
+    }
++   STAGE(3);
+    /* Get band energies */
+    unquant_coarse_energy(mode, start, end, oldBandE,
+          intra_ener, dec, C, LM);
+ 
++   STAGE(4);
++   LOUDNESS(loud_coarse);
+    ALLOC(tf_res, nbEBands, int);
+    tf_decode(start, end, isTransient, tf_res, LM, dec);
+ 
+@@ -1400,6 +1411,7 @@ int celt_decode_with_ec_dred(CELTDecoder * OPUS_RESTRICT st, const unsigned char
+    if (tell+4 <= total_bits)
+       spread_decision = ec_dec_icdf(dec, spread_icdf, 5);
+ 
++   STAGE(5);
+    ALLOC(cap, nbEBands, int);
+ 
+    init_caps(mode,cap,LM,C);
+@@ -1441,6 +1453,7 @@ int celt_decode_with_ec_dred(CELTDecoder * OPUS_RESTRICT st, const unsigned char
+    alloc_trim = tell+(6<<BITRES) <= total_bits ?
+          ec_dec_icdf(dec, trim_icdf, 7) : 5;
+ 
++   STAGE(6);
+    bits = (((opus_int32)len*8)<<BITRES) - (opus_int32)ec_tell_frac(dec) - 1;
+    anti_collapse_rsv = isTransient&&LM>=2&&bits>=((LM+2)<<BITRES) ? (1<<BITRES) : 0;
+    bits -= anti_collapse_rsv;
+@@ -1452,8 +1465,11 @@ int celt_decode_with_ec_dred(CELTDecoder * OPUS_RESTRICT st, const unsigned char
+          alloc_trim, &intensity, &dual_stereo, bits, &balance, pulses,
+          fine_quant, fine_priority, C, LM, dec, 0, 0, 0);
+ 
++   STAGE(7);
+    unquant_fine_energy(mode, start, end, oldBandE, NULL, fine_quant, dec, C);
+ 
++   STAGE(8);
++   LOUDNESS(loud_fine);
+    ALLOC(X, C*N, celt_norm);   /**< Interleaved normalised MDCTs */
+ 
+ #ifdef ENABLE_QEXT
+@@ -1513,16 +1529,32 @@ int celt_decode_with_ec_dred(CELTDecoder * OPUS_RESTRICT st, const unsigned char
+    }
+ #endif
+ 
++   STAGE(9);
+    if (anti_collapse_rsv > 0)
+    {
+       anti_collapse_on = ec_dec_bits(dec, 1);
+    }
++   STAGE(10);
+    unquant_energy_finalise(mode, start, end, (qext_bytes > 0) ? NULL : oldBandE,
+          fine_quant, fine_priority, len*8-ec_tell(dec), dec, C);
+    if (anti_collapse_on)
+       anti_collapse(mode, X, collapse_masks, LM, C, N,
+             start, end, oldBandE, oldLogE, oldLogE2, pulses, st->rng, 0, st->arch);
+ 
++   STAGE(11);
++   LOUDNESS(loud_final);
++   for (i=0;i<end;i++) {
++      trace.fine[i] = fine_quant[i];
++      trace.boost[i] = offsets[i];
++      trace.resolution[i] = tf_res[i];
++   }
++   trace.coded = codedBands;
++   trace.trim = alloc_trim;
++   trace.spread = spread_decision;
++   trace.pitch = postfilter_pitch;
++   trace.silence = silence;
++   trace.bands = end;
++   for (i=0;i<N;i++) trace.made[i] = X[i];
+    if (silence)
+    {
+       for (i=0;i<C*nbEBands;i++)
+diff --git a/celt/celt_encoder.c b/celt/celt_encoder.c
+index ab97ed6..8eec6cd 100644
+--- a/celt/celt_encoder.c
++++ b/celt/celt_encoder.c
+@@ -50,6 +50,7 @@
+ #include <stdarg.h>
+ #include "celt_lpc.h"
+ #include "vq.h"
++#include "trace.h"
+ 
+ 
+ #ifndef M_PI
+@@ -2238,6 +2239,10 @@ int celt_encode_with_ec(CELTEncoder * OPUS_RESTRICT st, const opus_res * pcm, in
+ 
+    /* Band normalisation */
+    normalise_bands(mode, freq, X, bandE, effEnd, C, M);
++   trace.n = N;
++   trace.short_blocks = shortBlocks;
++   for (i=0;i<effEnd;i++) trace.loud[i] = bandLogE[i] + eMeans[i];
++   for (i=0;i<N;i++) trace.shape[i] = X[i];
+ 
+    enable_tf_analysis = effectiveBytes>=15*C && !hybrid && st->complexity>=2 && !st->lfe && toneishness < QCONST32(.98f, 29);
+ 

@@ -1,0 +1,11 @@
+sin
+cos
+tan
+acos
+atan
+atan2
+exp
+log
+log10
+pow
+tanh

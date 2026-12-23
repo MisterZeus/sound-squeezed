@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sound, Squeezed: an interactive guide to the Opus codec</title>
+  <meta name="description" content="Follow a sound through the Opus codec, step by step: an interactive guide in plain English, running the real encoder in your browser.">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://gc.zgo.at; style-src 'self'; img-src 'self' data: https://greeky.goatcounter.com; connect-src 'self' https://greeky.report-uri.com https://greeky.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+  <script type="text/json" id="csp-report-uri">
+  {"keys" : ["blockedURI", "columnNumber", "disposition", "documentURI", "effectiveDirective", "lineNumber", "originalPolicy", "referrer", "sample", "sourceFile", "statusCode", "violatedDirective"],
+  "reportUri" : "https://greeky.report-uri.com/r/d/csp/enforce"}
+  </script>
+  <script src="js/csp-report.js"></script>
+  <link rel="canonical" href="https://greeky.org/sound-squeezed/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://greeky.org/sound-squeezed/">
+  <meta property="og:title" content="Sound, Squeezed: an interactive guide to the Opus codec">
+  <meta property="og:description" content="Follow a sound through the Opus codec, step by step: an interactive guide in plain English, running the real encoder in your browser.">
+  <meta property="og:image" content="https://greeky.org/sound-squeezed/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A long sound wave squeezed into a small row of blocks, beside the title Sound, Squeezed">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="style.css">
+  <!-- Every module main.js leads to, so they download together. Add new ones here. -->
+  <link rel="modulepreload" href="js/abbr-tips.js">
+  <link rel="modulepreload" href="js/charts.js">
+  <link rel="modulepreload" href="js/codec.js">
+  <link rel="modulepreload" href="js/controls.js">
+  <link rel="modulepreload" href="js/demo.js">
+  <link rel="modulepreload" href="js/hero.js">
+  <link rel="modulepreload" href="js/main.js">
+  <link rel="modulepreload" href="js/model.js">
+  <link rel="modulepreload" href="js/ogg.js">
+  <link rel="modulepreload" href="js/packet-demo.js">
+  <link rel="modulepreload" href="js/player.js">
+  <link rel="modulepreload" href="js/playground.js">
+  <link rel="modulepreload" href="js/range-demo.js">
+  <link rel="modulepreload" href="js/sections.js">
+  <link rel="modulepreload" href="js/sound-demo.js">
+  <link rel="modulepreload" href="js/sounds.js">
+  <script data-goatcounter="https://greeky.goatcounter.com/count" async
+    src="https://gc.zgo.at/count.v5.js"
+    integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"
+    crossorigin="anonymous"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath fill=%22%232259b5%22 d=%22M0 6h2v4H0zM3 2h2v12H3zM6 4h2v8H6zM9 6h3v4H9zM13 6h3v4h-3z%22/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="hero">
+  <a class="source-link" href="https://github.com/MisterZeus/sound-squeezed"><svg
+      aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor"
+        d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" /></svg>Source code</a>
+    <h1>Sound, Squeezed</h1>
+    <div class="hero-card">
+      <p>How Opus fits sound into a fraction of the space, one step at a time.</p>
+    </div>
+  </header>
+
+  <main>
+    <noscript><p class="no-js">This page's demos need JavaScript, which is switched off. You can still read the text.</p></noscript>
+    <details class="contents">
+      <summary>Contents</summary>
+      <nav aria-label="Contents">
+        <ol>
+          <li><a href="#raw">A lot of numbers</a></li>
+          <li><a href="#slices">Slices</a></li>
+          <li><a href="#pitches">Sound into pitches</a></li>
+          <li><a href="#bands">The loudness of each band</a></li>
+          <li><a href="#sharing">Sharing out the bits</a></li>
+          <li><a href="#pulses">A band made of pulses</a></li>
+          <li><a href="#holes">Filling the holes</a></li>
+          <li><a href="#range">Squeezing out the last drops</a></li>
+          <li><a href="#packet">The packet</a></li>
+        </ol>
+        <p><a href="#playground">Playground</a></p>
+      </nav>
+    </details>
+
+    <section class="demo" id="raw" data-section="raw">
+      <div class="text">
+        <h2>1. A lot of numbers</h2>
+          <p>To a computer, sound is a list of numbers. A microphone measures the wave 48,000 times a second, and each measurement, or <abbr title="The height of the sound wave at one instant, stored as a number">sample</abbr>, takes 16 <abbr title="Binary digits: ones and zeros. Eight make a byte">bits</abbr>. That's 768,000 bits for one second, and double that in stereo.</p>
+          <p><strong>Opus</strong> is a way of storing sound in far fewer. It's free, it's built into every modern browser, and it carries the voices in most video calls. This page follows one sound through it, from the raw wave to a packet of bytes.</p>
+          <p class="hint">Press <em>Play Sound</em>, then switch between <em>Original</em> and <em>Opus</em> as it plays. Now turn <em>Bitrate</em> down and listen for the point where you can tell.</p>
+          <p class="hint">Look at the wave, too. At low bitrates the two lines drift apart, even where they still sound alike. Opus doesn't try to copy the wave. It tries to copy what you <em>hear</em>, and the rest of this page is about how.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>This page runs the real thing: libopus 1.6.1, compiled for the browser. Everything here is one channel. Opus covers about 6 to 510 kb/s (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-2.1.1">RFC 6716, section 2.1.1</a>).</p>
+          <p>The bitrate is a target. Harder moments get more bits and easy ones fewer, which is called variable bitrate.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="slices" data-section="slices">
+      <div class="text">
+        <h2>2. Slices</h2>
+          <p>Sound keeps changing, so Opus works on a short slice at a time, usually a fiftieth of a second. Each slice becomes one packet.</p>
+          <p>Long slices are thrifty. Every packet repeats a little housekeeping, and a longer look at the sound tells its pitches apart better. Short slices are quick: nothing can be sent until the slice is full, so the slice sets the delay. On a call, you feel that delay as talking over each other.</p>
+          <p class="hint">Compare 20 ms with 2.5 ms at the same bitrate. The short slices sound rougher, because each one has so few bits to spend. Raise <em>Bitrate</em> and the gap closes.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The spec calls a slice a frame. Its length can be 2.5, 5, 10, 20, 40 or 60 ms (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-2.1.4">section 2.1.4</a>). One packet can hold several frames, up to 120 ms.</p>
+          <p>The delay shown is one slice plus 6.5 ms that this encoder looks ahead. A low-delay setting cuts the 6.5 ms to 2.5, for 5 ms in all with the shortest slices.</p>
+          <p>When something sudden happens, such as a drum hit, Opus can cut a slice into up to eight shorter ones so the hit doesn't smear backwards in time (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.1">section 4.3.1</a>).</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="pitches" data-section="pitches">
+      <div class="text">
+        <h2>3. Sound into pitches</h2>
+          <p>Opus has two ways to squeeze a slice: one built for speech, and one for music and everything else. This page takes the music path.</p>
+          <p>Its first step throws nothing away. It turns 960 samples into the strengths of 960 <strong>pitches</strong>, from the lowest to the highest. Same amount of information, but now it's lopsided: a few pitches do nearly all the work.</p>
+          <p>That's what makes squeezing possible. <em>Keep pitches</em> keeps only the biggest 5% of them. <em>Keep samples</em> keeps the biggest 5% of the raw samples instead. Listen to both.</p>
+          <p class="hint">Move <em>Numbers kept</em> down to 1%. The pitches still carry the tune. The samples are only crackle.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The step is a <abbr title="A sum that measures how strongly a set of smooth waves is present in a stretch of sound">modified discrete cosine transform</abbr>, or MDCT (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.7">section 4.3.7</a>). Each number can be negative, as it also carries some of the timing.</p>
+          <p>Slices overlap by 2.5 ms and fade into each other. The overlap leaves an error in each slice that cancels its neighbour's exactly, so there are no clicks at the joins.</p>
+          <p>“Sound power” is the sum of the squares. Opus doesn't really just keep the biggest pitches. The next sections show what it does.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="bands" data-section="bands">
+      <div class="text">
+        <h2>4. The loudness of each band</h2>
+          <p>Ears are fussy about some things and careless about others. If a group of neighbouring pitches is too loud or too quiet, you notice. If the detail inside the group is a little wrong, you often don't, especially high up.</p>
+          <p>So Opus sorts the pitches into 21 <strong><abbr title="Groups of neighbouring pitches. Low bands are narrow and high ones are wide, much as ears group them">bands</abbr></strong>, and it always sends how loud each band is. Whatever else gets squeezed, the balance of the sound survives.</p>
+          <p>Press <em>Loudness only</em> to hear how much that says by itself. Each band is filled with plain noise at the right loudness. Nothing else of the original is left.</p>
+          <p class="hint">Try <em>A voice</em>. It turns into a whisper, and you may still catch some words. Then try coarser rounding.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>Opus sends loudness in two goes: first in coarse steps of 6 dB, then with extra bits to refine it where they're worth having (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.2">section 4.3.2</a>).</p>
+          <p>It doesn't send the coarse loudness itself. It guesses each band from the slice before and from the band below, then sends how wrong the guess was. Section 8 shows why small, predictable numbers are cheap.</p>
+          <p>The lowest eight bands are 200 Hz wide. The highest covers 15,600 to 20,000 Hz. Nothing above 20,000 Hz is kept.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="sharing" data-section="sharing">
+      <div class="text">
+        <h2>5. Sharing out the bits</h2>
+          <p>The loudness is sent. The bits left over go on the <strong>shape</strong> of each band: which of its pitches are strong, which are weak. How should they be shared?</p>
+          <p>Sending a list of shares would use up bits too. So the encoder and decoder both start from the same built-in table for the number of bits available, and work out the same answer. The encoder only sends small corrections, such as “a bit more for this band”.</p>
+          <p class="hint">Lower <em>Bitrate</em>. The low bands hold on to their share, while the top ones run dry. Then press <em>Play Sound</em> and watch the shares shift from slice to slice.</p>
+          <p class="hint">At the lowest settings Opus gives up on the highest pitches altogether, so those bands get no loudness either.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>This is <a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.3">section 4.3.3</a> of the standard. The corrections are band boosts, a tilt towards low or high bands (the allocation trim), and a point past which bands are skipped.</p>
+          <p>The chart shows real numbers from the decoder. Opus counts in eighths of a bit, so they're rounded here. The first, coarse loudness of all the bands isn't in the bars, but it is in the “For loudness” figure.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="pulses" data-section="pulses">
+      <div class="text">
+        <h2>6. A band made of pulses</h2>
+          <p>How do you describe a band's shape in a handful of bits? Opus gives the band a few <strong>pulses</strong> and places each one on a pitch, pointing up or down. Several can pile up on the same pitch. Then the whole pattern is scaled to the loudness already sent.</p>
+          <p>With 1 pulse, only the strongest pitch survives. With more, the pattern closes in on the real shape. There's a fixed number of ways to place the pulses, so Opus numbers every one of them and sends the number.</p>
+          <p class="hint">Raise <em>Pulses</em> and watch the match climb while the bits pile up. Then move <em>Band to show</em> to a high, wide band: the same pulses cover far more pitches, so the match is worse.</p>
+          <p class="hint"><em>Pulses</em> plays the whole sound with that many pulses in every band. Real Opus gives each band its own number.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The method is pyramid vector quantisation, or PVQ (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.4.2">section 4.3.4.2</a>). For N pitches and K pulses the patterns number V(N, K) = V(N−1, K) + V(N, K−1) + V(N−1, K−1).</p>
+          <p>If a band would need a number longer than 32 bits, Opus splits it in half, sends how the strength divides between the halves, and does each one separately (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.4.4">section 4.3.4.4</a>).</p>
+          <p>Lone pulses can sound like whistles, so Opus also smears them over nearby pitches in a way the decoder can repeat (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.4.3">section 4.3.4.3</a>). This demo leaves the smearing and splitting out.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="holes" data-section="holes">
+      <div class="text">
+        <h2>7. Filling the holes</h2>
+          <p>At low bitrates, many high bands get no pulses at all. Leave them silent and the sound turns dull and watery, as holes open and close from slice to slice.</p>
+          <p>But the decoder does know how loud each band should be. So it borrows a shape from lower down, a copy of pitches it already has, and scales it to fit. The detail is wrong, but the loudness is right, and up there that's most of what you hear.</p>
+          <p>It costs <strong>nothing</strong>. The packets for <em>Holes left</em> and <em>Holes filled</em> are exactly the same.</p>
+          <p class="hint">Listen to the shaker, first with holes left, then filled. If you've read <a href="https://greeky.org/helpful-noise/">Helpful Noise</a>, this will feel familiar: a little made-up detail beats a gap.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>Opus calls this folding (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.4">section 4.3.4</a>). If there's nothing below to copy, it uses random noise.</p>
+          <p>Both versions come from the real decoder. For <em>Holes left</em>, we changed it to put zeros where it would have filled. In slices cut short for a drum hit, a separate step called <a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.5">anti-collapse</a> fills holes too, and that still runs.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="range" data-section="range">
+      <div class="text">
+        <h2>8. Squeezing out the last drops</h2>
+          <p>By now everything is a list of small choices: louder or quieter, this pattern or that. The last step packs them tightly, using a simple idea: <strong>likely things should cost less</strong>.</p>
+          <p>Picture a line from 0 to 1. Share it out between the choices, giving likely ones more room. Pick one, and its part becomes your new line. Do it again, and again. To send the whole message, you only need one number that lands in the last tiny part.</p>
+          <p>A likely choice barely shrinks the line, so it adds almost nothing to the number. An unlikely one shrinks it a lot, and costs more.</p>
+          <p class="hint">Press <em>Same</em> a few times, then <em>Louder</em>. Then set the chance of “Same” to 34%, where all three are about equally likely, and see the saving nearly vanish.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>This is a range coder, a kind of arithmetic coding (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.1">section 4.1</a>). A choice with probability p costs log<sub>2</sub>(1/p) bits, so an 80% choice costs about a third of a bit.</p>
+          <p>Opus's tables of chances are fixed in the standard, so both ends agree without sending them. It works in whole numbers and passes bits along as they're settled, so it never needs a number with thousands of digits.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="packet" data-section="packet">
+      <div class="text">
+        <h2>9. The packet</h2>
+          <p>Here is one real packet, just as it would cross the internet, with each byte coloured by what it's for. The first byte is a label that says what's inside. Everything else has no label at all.</p>
+          <p>The decoder doesn't need one. It reads the loudness, works out the same sharing plan as the encoder, and so knows how many pulses each band has and where the next piece starts. Then it runs every step backwards: pulses, loudness, holes, pitches to sound.</p>
+          <p class="hint">Move <em>Moment</em> through a drum hit and see the packets change size. Then lower <em>Bitrate</em>: the shapes shrink the most, and the loudness much less.</p>
+          <p class="hint">To take whole files apart like this, try <a href="https://greeky.org/Oggrok/">Oggrok</a>. The playground below can make you a file to open in it.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The first byte is the table of contents, or TOC (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-3.1">section 3.1</a>).</p>
+          <p>The range coder blends its choices together, so most bits don't belong to one choice alone. The colours mark the main use of each byte, going by how far the decoder had read after each stage.</p>
+          <p>Opus writes from both ends. The range coder fills the packet from the front. Bits that can't be squeezed, such as fine loudness, are written whole from the back (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.1.4">section 4.1.4</a>). That's why loudness shows up at both ends.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="playground" data-section="playground">
+      <div class="text">
+        <h2 id="playground-heading" tabindex="-1">Playground</h2>
+        <p>
+          All of Opus, with every step switched on. Use the music, the voice,
+          a file of yours, or your own voice.
+        </p>
+        <p>
+          Here it can also take the <strong>speech path</strong>, which works in
+          a different way: it guesses each sample from the ones before it.
+          Leave <em>Path</em> on <em>Let Opus choose</em>, then try the voice and
+          the music at a low bitrate, and see which way it goes.
+        </p>
+        <p class="hint">
+          <em>What was lost</em> plays the difference between the original and
+          Opus. It can be surprisingly loud. That doesn't mean something has
+          gone wrong: much of it is there because Opus copied the sound
+          without copying the wave.
+        </p>
+        <p class="hint">
+          <em>Download .opus</em> saves what you've made as a normal sound file.
+          Open it in <a href="https://greeky.org/Oggrok/">Oggrok</a> to see
+          inside.
+        </p>
+      </div>
+    </section>
+
+    <p class="next">That's the music path, from start to finish. Still to come: the speech path, stereo, and how Opus covers for lost packets. Until then, try <a href="https://greeky.org/helpful-noise/">Helpful Noise</a> or <a href="https://greeky.org/colour-dots/">Colour Dots</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      Made by <a href="https://greeky.org/">Greeky</a>, along with some other
+      small tools. The <a href="https://github.com/MisterZeus/sound-squeezed">source
+      code</a> is on GitHub. Opus is by the <a href="https://opus-codec.org/">Opus
+      project</a>, under its <a href="tools/opus/COPYING">own licence</a>. The voice is
+      Linda Johnson, reading for <a href="https://librivox.org/">LibriVox</a>, from the
+      public-domain <a href="https://keithito.com/LJ-Speech-Dataset/">LJ Speech</a> collection.
+    </p>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

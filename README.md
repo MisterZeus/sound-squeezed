@@ -1,0 +1,65 @@
+# Sound, Squeezed
+
+A scrollable, interactive web page that follows a sound through the
+[Opus](https://opus-codec.org/) codec, one step at a time, in plain English. It
+runs the real Opus encoder and decoder in the browser. Sibling to
+[Colour Dots](https://github.com/MisterZeus/colour-dots) and
+[Helpful Noise](https://github.com/MisterZeus/helpful-noise).
+
+A prototype: the music path (sections 1 to 9) and the playground are built. See
+[PLAN.md](PLAN.md) for the rest. Planned address: <https://greeky.org/sound-squeezed/>.
+
+No build step for the page. ES modules need HTTP, so to run it locally:
+
+```sh
+python3 -m http.server
+# then open http://localhost:8000
+```
+
+## Code layout
+
+| File | Role |
+|---|---|
+| `js/main.js` | What each section starts with |
+| `js/codec.js` | Loads `opus.wasm`; squeezes sounds, and reads what the codec noted |
+| `js/model.js` | Single stages of Opus on their own: biggest pitches, loudness only, pulses |
+| `js/demo.js`, `js/sound-demo.js` | Shared by all sections: controls, versions, playing, the reader's own sound |
+| `js/sections.js` | Sections 1 to 7 |
+| `js/range-demo.js` | Section 8: the toy range coder |
+| `js/packet-demo.js` | Section 9: the packet, byte by byte |
+| `js/playground.js`, `js/ogg.js` | The playground, its links, and `.opus` files |
+| `js/charts.js` | Drawing helpers |
+| `js/sounds.js`, `js/player.js` | The sounds; playing and recording |
+| `js/hero.js` | The wave in the header |
+| `js/controls.js`, `js/abbr-tips.js`, `js/csp-report.js` | Shared with Colour Dots and Helpful Noise |
+| `opus.wasm` | Opus, built by `tools/opus/build.sh` |
+
+## Rebuilding Opus
+
+`opus.wasm` is libopus 1.6.1 with a small patch, `tools/opus/trace.patch`, that
+notes what the codec does with each slice (`tools/opus/trace.h`). The patch
+doesn't change what Opus writes. It only needs rebuilding if you change something in `tools/opus/`:
+
+```sh
+sudo apt install clang lld   # once
+sh tools/opus/build.sh
+```
+
+## Checks
+
+`tests/check.py` tests the codec and every section in Chrome, at four widths.
+
+```sh
+pip install playwright        # once; it uses the Chrome you already have
+python3 tests/check.py        # all of them
+python3 tests/check.py holes  # only checks with "holes" in their name
+```
+
+It can't judge how anything sounds, and it only tries Chrome. Test on a real
+phone too.
+
+## Licence
+
+[Mozilla Public License 2.0](LICENSE), apart from `opus.wasm`, which is built from
+Opus and keeps its [own licence](tools/opus/COPYING) (BSD). The voice in `sounds/` is
+in the public domain; its source is in [PLAN.md](PLAN.md).

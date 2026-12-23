@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- Source for ../og-image.png (the link-preview image). To regenerate: open this in a 1200x630 window and take a screenshot. -->
+<html lang="en"><head><meta charset="utf-8"><title>Link-preview image</title>
+<style>
+  html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#fbfaf7;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  h1{position:absolute;left:60px;top:52px;margin:0;font-size:112px;letter-spacing:-0.035em;line-height:1;color:#2259b5}
+  p{position:absolute;left:64px;bottom:92px;margin:0;font-size:32px;color:#1d1d1f}
+  .url{position:absolute;left:64px;bottom:46px;font-size:24px;color:#2259b5;font-weight:600}
+  svg{position:absolute;left:0;top:190px}
+</style></head>
+<body>
+<h1>Sound, Squeezed</h1>
+<svg width="1200" height="270" fill="#2259b5"></svg>
+<p>How Opus fits sound into a fraction of the space.</p>
+<div class="url">greeky.org/sound-squeezed</div>
+<script>
+  let s = "";
+  const bar = (x, y, w, h) => (s += `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`);
+  for (let i = 0; i < 80; i++) {
+    const h = 12 + 220 * Math.abs(Math.sin(i * 0.23) * Math.sin(i * 0.071 + 0.7));
+    bar(64 + i * 9.5, 135 - h / 2, 5, h);
+  }
+  s += '<path d="M850 125h44v-14l26 24-26 24v-14h-44z"/>';
+  for (let i = 0; i < 6; i++) bar(948 + i * 32, 121, 28, 28);
+  document.querySelector("svg").innerHTML = s;
+</script>
+</body></html>
