@@ -1,11 +1,11 @@
 // The playground: the whole codec, with every setting, links and downloads.
 
 import { addressFor, readAddress, setAddress } from "./address.js";
-import { BANDS, EDGES, MODES, RATE, readFirstByte, sliceAt, toPitches } from "./codec.js";
-import { bandAxis, bandX, FOOT, prepare } from "./charts.js";
+import { BANDS, MODES, RATE, readFirstByte, sliceAt, toPitches } from "./codec.js";
+import { bandAxis, bandX, decibels, FOOT, heightOf, loudnessAxis, prepare } from "./charts.js";
 import { number } from "./demo.js";
 import { toOgg } from "./ogg.js";
-import { bandLengths } from "./model.js";
+import { bandLengths, bandSize } from "./model.js";
 import { bitsASecond } from "./sections.js";
 import { opus, remember, SoundDemo } from "./sound-demo.js";
 import { soundKey, soundNow, SOUNDS } from "./sounds.js";
@@ -39,10 +39,11 @@ export class Playground extends SoundDemo {
   show({ versions, made, pitches }, c) {
     const { method } = this.state, at = this.moment(versions.original.length);
     const [ctx, w, h] = prepare(this.chart("spectrum"));
+    loudnessAxis(ctx, c, w, h);
     bandAxis(ctx, c, w, h);
     const k = Math.min(pitches.original.length - 1, Math.floor((at + 60) / 960));
     const level = slice => bandLengths(slice).map((v, b) =>
-      (Math.max(0, Math.min(1, (20 * Math.log10(v / Math.sqrt((EDGES[b + 1] - EDGES[b]) * 8)) + 100) / 80))) * (h - FOOT - 6));
+      heightOf(decibels(v / Math.sqrt(bandSize(b))), h));
     const shown = level(pitches[method][k]), base = level(pitches.original[k]);
     for (let b = 0; b < BANDS; b++) {
       ctx.fillStyle = method === "lost" ? c.second : c.accent;

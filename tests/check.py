@@ -162,6 +162,26 @@ def loudness_lands_on_the_grid(b):
     assert worst < 0.001, f"{worst} of a step off a grid line"
 
 
+@check
+def loudness_charts_share_a_scale(b):
+    page = b.open(bypass_csp=True)
+    worst = codec(page, """const { codecExtra } = await import('./js/sections.js');
+      const next = s.random(1), noise = Float32Array.from({ length: 96000 }, () => (next() - 0.5) * 0.3);
+      const own = c.toPitches(noise).slice(5, 95);
+      const inside = c.squeeze(noise, { bitrate: 128000, trace: true }).traces.slice(5, 95).filter(t => !t.short);
+      let worst = 0;
+      for (let b = 0; b < c.BANDS; b++) {
+        let x = 0, y = 0;
+        for (let i = m.bandFrom(b); i < m.bandFrom(b) + m.bandSize(b); i++) {
+          for (const p of own) x += p[i] ** 2 / own.length;
+          for (const t of inside) y += (t.shape[i] * 2 ** t.loud[b]) ** 2 * 10 ** (-codecExtra(i, 960) / 10) / inside.length;
+        }
+        worst = Math.max(worst, Math.abs(10 * Math.log10(y / x)));
+      }
+      return worst;""")
+    assert worst < 0.5, f"section 7 is {worst:.2f} dB off section 3"
+
+
 # --- the page --------------------------------------------------------------------
 
 @check
@@ -192,6 +212,8 @@ def page_structure(b):
         'odd values': [...document.querySelectorAll('dd, output')].map(e => e.textContent).filter(t => /NaN|undefined|Infinity/.test(t)),
       };
     }""")
+    bare = page.eval_on_selector_all("figure:has(canvas)", "l => l.filter(f => !f.querySelector('.side')).map(f => f.closest('section').id)")
+    assert bare == ["range"], f"charts with no label for their height: {bare}"
     for what, items in found.items():
         assert not items, f"{what}: {items}"
     preloads = page.eval_on_selector_all("link[rel=modulepreload]", "l => l.map(e => e.getAttribute('href')).sort()")

@@ -1,7 +1,8 @@
 // The sections built on SoundDemo, in the order they appear on the page.
 
 import { BANDS, RATE, SHARED, SLICE, sliceAt, toPitches, toSound } from "./codec.js";
-import { bandAxis, bandX, decibels, eachPitch, FOOT, heightOf, prepare, text, wave } from "./charts.js";
+import { bandAxis, bandX, BOTTOM, decibels, eachPitch, FOOT, heightOf, loudnessAxis, prepare, roundBelow, sideAxis, text,
+  TOP, wave, waveAxis } from "./charts.js";
 import { number } from "./demo.js";
 import { bandFrom, bandLengths, bandSize, keepBiggest, loudnessOnly, match, pulsesFor, pulsesOnly, roundLoudness,
   scaled, waysToPlace } from "./model.js";
@@ -22,9 +23,9 @@ const pitchesOf = sound => remember(`pitches ${soundKey(sound)}`, () => toPitche
 const slotAt = (sample, slices) => Math.min(slices.length - 1, Math.floor((sample + SHARED / 2) / SLICE));
 
 /** Bars for one slice's pitches, in decibels, laid out by band. */
-function bars(ctx, w, h, values, dB, [top, bottom], colourOf) {
+function bars(ctx, w, h, values, dB, colourOf) {
   eachPitch(values.length, w, (x, step, i, b) => {
-    const tall = heightOf(dB(values[i], b), h, top, bottom);
+    const tall = heightOf(dB(values[i], i, b), h);
     if (!tall) return;
     ctx.fillStyle = colourOf(i, b);
     ctx.fillRect(x, h - FOOT - tall, Math.max(0.75, step - (step > 4 ? 1.5 : 0)), tall);
@@ -51,8 +52,7 @@ export class RawSection extends SoundDemo {
     let peak = 0.02;
     for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(versions.original[from + i] ?? 0));
     const scale = (h / 2 - 6) / (peak * 1.15);
-    ctx.strokeStyle = c.line;
-    ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+    waveAxis(ctx, c, w, h / 2, scale, peak);
     const line = (s, colour, thick) => wave(ctx, i => s[i] ?? 0, from, n, [0, w], h / 2, scale, colour, thick);
     line(versions.original, c.muted, this.state.method === "original" ? 3 : 1.5);
     if (this.state.method === "opus") line(versions.opus, c.accent, 2.5);
@@ -83,7 +83,9 @@ export class SliceSection extends SoundDemo {
     ctx.fillRect(x(k * size), 0, (size / span) * w, h - foot);
     let peak = 0.05;
     for (let i = 0; i < span; i++) peak = Math.max(peak, Math.abs(s[from + i] ?? 0));
-    wave(ctx, i => s[i] ?? 0, from, span, [0, w], (h - foot) / 2, ((h - foot) / 2 - 5) / peak, c.accent, 1.5);
+    const scale = ((h - foot) / 2 - 8) / peak;
+    waveAxis(ctx, c, w, (h - foot) / 2, scale, peak);
+    wave(ctx, i => s[i] ?? 0, from, span, [0, w], (h - foot) / 2, scale, c.accent, 1.5);
     ctx.strokeStyle = c.muted;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -122,7 +124,7 @@ export class PitchSection extends SoundDemo {
     const shown = method === "samples" ? versions.samples : original;
     let peak = 0.02;
     for (let i = 0; i < SLICE + SHARED; i++) peak = Math.max(peak, Math.abs(original[from + i] ?? 0));
-    const scale = (h / 2 - 5) / peak, x = i => ((i + SHARED) / (SLICE + 3 * SHARED)) * w;
+    const scale = (h / 2 - 8) / peak, x = i => ((i + SHARED) / (SLICE + 3 * SHARED)) * w;
     a.fillStyle = c.faint;  // where this slice fades in and out over its neighbours
     a.beginPath();
     a.moveTo(x(0), h);
@@ -130,14 +132,16 @@ export class PitchSection extends SoundDemo {
     a.lineTo(x(SLICE), 0);
     a.lineTo(x(SLICE + SHARED), h);
     a.fill();
+    waveAxis(a, c, w, h / 2, scale, peak);
     const line = (s, colour, thick) => wave(a, i => s[i] ?? 0, from - SHARED, SLICE + 3 * SHARED, [0, w], h / 2, scale, colour, thick);
     if (method === "samples") line(original, c.muted, 1);
     line(shown, method === "samples" ? c.second : c.accent, 1.5);
 
     const [ctx, pw, ph] = prepare(this.chart("pitch"));
+    loudnessAxis(ctx, c, pw, ph);
     bandAxis(ctx, c, pw, ph);
     const kept = method === "pitches" ? pitches[k] : null;
-    bars(ctx, pw, ph, slices[k], decibels, [-12, -100], i => (kept && !kept[i] ? c.muted : c.accent));
+    bars(ctx, pw, ph, slices[k], decibels, i => (kept && !kept[i] ? c.muted : c.accent));
 
     const all = energy(slices[k], 0, SLICE), start = Math.max(0, k * SLICE), whole = energy(original, start, SLICE);
     const share = (part, of) => (of > 1e-9 ? `${part / of > 0.99 ? Math.min(100, Math.floor((1000 * part) / of) / 10) : Math.round((100 * part) / of)}%` : "silent");
@@ -157,18 +161,19 @@ export class BandSection extends SoundDemo {
   }
 
   show({ versions, slices, made }, c) {
-    const k = slotAt(this.moment(versions.original.length), slices), range = [-12, -100];
+    const k = slotAt(this.moment(versions.original.length), slices);
     const [ctx, w, h] = prepare(this.chart("bands"));
+    loudnessAxis(ctx, c, w, h, false);
     bandAxis(ctx, c, w, h);
     const only = this.state.method === "bands";
-    bars(ctx, w, h, only ? made[k] : slices[k], decibels, range, () => (only ? c.second : c.muted));
+    bars(ctx, w, h, only ? made[k] : slices[k], decibels, () => (only ? c.second : c.muted));
     const step = +this.settled.step, loud = roundLoudness(bandLengths(slices[k]), step);
     // Every level the loudness could be rounded to. Over the bars, but faint.
     ctx.strokeStyle = c.grid;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let dB = Math.floor(range[0] / step) * step; dB > range[1]; dB -= step) {
-      const y = h - FOOT - heightOf(dB, h, ...range);
+    for (let dB = TOP; dB > BOTTOM; dB -= step) {
+      const y = h - FOOT - heightOf(dB, h);
       ctx.moveTo(0, y);
       ctx.lineTo(w, y);
     }
@@ -177,7 +182,7 @@ export class BandSection extends SoundDemo {
     ctx.lineWidth = 3;
     ctx.beginPath();
     for (let b = 0; b < BANDS; b++) {
-      const y = h - FOOT - heightOf(decibels(loud[b] / Math.sqrt(bandSize(b))), h, ...range);
+      const y = h - FOOT - heightOf(decibels(loud[b] / Math.sqrt(bandSize(b))), h);
       ctx.moveTo(bandX(b, w) + 1, y);
       ctx.lineTo(bandX(b + 1, w) - 1, y);
     }
@@ -201,7 +206,8 @@ export class ShareSection extends SoundDemo {
     bandAxis(ctx, c, w, h);
     const shape = [...t.bits].map(v => v / 8), fine = [...t.fine];
     const most = Math.max(16, ...shape.map((v, b) => v + fine[b]));
-    const tall = v => (v / most) * (h - FOOT - 22);
+    const tall = v => (v / most) * (h - FOOT - 22), mark = roundBelow(most / 2);
+    sideAxis(ctx, c, w, [0, 1, 2, 3, 4].map(i => i * mark).filter(v => v <= most).map(v => [h - FOOT - tall(v), v]));
     for (let b = 0; b < BANDS; b++) {
       const x = bandX(b, w) + 1.5, wide = bandX(1, w) - 3, floor = h - FOOT;
       const a = tall(shape[b]), f = tall(fine[b]);
@@ -242,7 +248,8 @@ export class PulseSection extends SoundDemo {
     let peak = 1e-6;
     for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(wanted[i]), Math.abs(got[i]));
     const y = v => (v / peak) * (h / 2 - 18);
-    const gap = Math.min(6, step * 0.15);
+    const gap = Math.min(6, step * 0.15), strongest = y(Math.max(1e-6, ...wanted.map(Math.abs)));
+    sideAxis(ctx, c, w, [[middle - strongest, 1], [middle, 0], [middle + strongest, -1]]);
     for (let i = 0; i < n; i++) {
       ctx.fillStyle = c.muted;
       ctx.globalAlpha = 0.45;
@@ -277,6 +284,14 @@ function big(v) {
 
 // --- 7. Filling the holes -----------------------------------------------------------------
 
+/**
+ * How many decibels louder pitch i of n is inside the codec than in the sound.
+ * Opus counts samples up to 32,768, and first turns low pitches down and high
+ * ones up a little (y = x - 0.85 times the sample before). Undone here so that
+ * this chart can be compared with the others.
+ */
+export const codecExtra = (i, n) => 90.31 + 10 * Math.log10(1.7225 - 1.7 * Math.cos((Math.PI * (i + 0.5)) / n));
+
 export class HoleSection extends SoundDemo {
   compute({ sound, bitrate }) {
     const options = { bitrate: bitrate * 1000, trace: true };
@@ -287,11 +302,11 @@ export class HoleSection extends SoundDemo {
   show({ versions, filled, empty }, c) {
     const k = sliceAt(this.moment(versions.original.length), filled), t = filled.traces[k], e = empty.traces[k];
     const { method } = this.state, [ctx, w, h] = prepare(this.chart("holes"));
+    loudnessAxis(ctx, c, w, h);
     bandAxis(ctx, c, w, h);
-    // The codec's own numbers run about 80 dB higher than the other charts'.
     const values = method === "original" ? t.shape : method === "empty" ? e.made : t.made;
     const loud = method === "original" ? t.loud : t.final;
-    bars(ctx, w, h, values, (v, b) => (v ? decibels(v) + 6.02 * loud[b] : -99), [68, -10],
+    bars(ctx, w, h, values, (v, i, b) => decibels(v) + 6.02 * loud[b] - codecExtra(i, t.n),
       i => (method === "filled" && !e.made[i] ? c.second : method === "original" ? c.muted : c.accent));
     let holes = 0;
     for (let b = 0; b < BANDS; b++) holes += t.filled[b];
