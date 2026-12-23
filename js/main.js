@@ -4,11 +4,12 @@
 import { initAbbrTips } from "./abbr-tips.js";
 import { keepPlace, openedAfresh, watchPlayground } from "./address.js";
 import { EDGES } from "./codec.js";
-import { number } from "./demo.js";
+import { number, percent } from "./demo.js";
 import { initHero } from "./hero.js";
 import { PacketDemo, PACKET_HTML, PACKET_READOUT } from "./packet-demo.js";
 import { LEAST, MOST, Playground, SIZES } from "./playground.js";
 import { RangeDemo } from "./range-demo.js";
+import { LostSection, SmearSection } from "./repair-sections.js";
 import { BandSection, HoleSection, PitchSection, PulseSection, RawSection, ShareSection, SliceSection } from "./sections.js";
 
 // Small steps at low bitrates, where the ear can tell, and bigger ones higher up.
@@ -103,6 +104,25 @@ const SECTIONS = {
     controls: [bitrate(12, 96)],
     readout: PACKET_READOUT,
     state: { ...start, method: "opus", bitrate: 32 },
+  },
+  lost: {
+    type: LostSection,
+    versions: { arrived: "All arrive", silent: "Gaps silent", covered: "Gaps covered" },
+    charts: [{ name: "gaps", side: HEIGHT, label: "A fifth of a second of sound, with the lost slices shaded", caption: `<span class="key accent"></span>Arrived <span class="key second"></span>Made up <span class="key grey"></span>The real thing` }],
+    controls: [
+      { kind: "range", key: "share", label: "Packets lost", min: 0, max: 40, step: 1, toSlider: v => Math.round(v * 100), fromSlider: v => v / 100, format: percent },
+      { kind: "range", key: "run", label: "Lost in a row", min: 1, max: 10, format: v => `${v}` },
+    ],
+    readout: [["this", "This packet"], ["lost", "Packets lost"], ["gap", "Each gap lasts"]],
+    state: { ...start, at: 0.4504, method: "covered", bitrate: 48, share: 0.1, run: 1, turn: 0 },
+  },
+  smear: {
+    type: SmearSection,
+    versions: { original: "Original", whole: "Never cut", cut: "Cut at hits" },
+    charts: [{ name: "smear", side: `Loudness over time, in <abbr title="Decibels, a scale for loudness. 10 fewer sounds about half as loud. Here 0 is as loud as a sound file can hold">dB</abbr>`, label: "Loudness over 60 thousandths of a second, with the edges of the slices marked", caption: "The shaded part is one slice. The line marks the original." }],
+    controls: [bitrate(16, 96), { kind: "toggle", key: "slow", label: "Slow motion" }],
+    readout: [["pieces", "This slice is in"], ["length", "Each lasts"], ["bits", "Bits in this slice"]],
+    state: { ...start, sound: "taps", at: 0.2005, method: "whole", bitrate: 32, slow: false },
   },
   playground: {
     type: Playground,

@@ -111,6 +111,7 @@ canvas { width: 100%; display: block; touch-action: pan-y; }
 dt .key { margin-left: 0; }
 .key.accent { background: var(--accent); }
 .key.second { background: var(--second); }
+.key.grey { background: var(--muted); }
 .key.third { background: var(--third); }
 .sizes { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 0.75rem; align-items: center; font-size: 0.85rem; color: var(--muted); }
 .sizes i { display: block; height: 1.1rem; min-width: 2px; border-radius: 0 4px 4px 0; }

@@ -60,11 +60,14 @@ export const MODES = { auto: 0, speech: 1, music: 2 };
 /**
  * Squeeze a sound and open it up again.
  * Options: bitrate (bits a second), size (samples a slice), mode (a key of MODES),
- * constant (every packet the same size), trace (keep notes), empty (leave holes).
+ * constant (every packet the same size), trace (keep notes), empty (leave holes),
+ * whole (never cut a slice into short pieces), lost (the numbers of packets that
+ * never arrive; the decoder covers for them).
  * Returns { samples, packets, traces, delay, size }. samples lines up with the input.
  */
-export function squeeze(input, { bitrate = 64000, size = 960, mode = "music", constant = false, trace = false, empty = false } = {}) {
-  const delay = x.start(bitrate, MODES[mode], constant ? 1 : 0);
+export function squeeze(input, { bitrate = 64000, size = 960, mode = "music", constant = false, trace = false, empty = false,
+  whole = false, lost = [] } = {}) {
+  const delay = x.start(bitrate, MODES[mode], constant ? 1 : 0, whole ? 1 : 0), missing = new Set(lost);
   if (delay < 0) throw new Error(`Opus error ${delay}`);
   const count = Math.ceil((input.length + delay) / size);
   const out = new Float32Array(count * size), packets = [], traces = [];
@@ -75,7 +78,7 @@ export function squeeze(input, { bitrate = 64000, size = 960, mode = "music", co
     const bytes = x.encode(size);
     if (bytes < 0) throw new Error(`Opus error ${bytes}`);
     packets.push(u8.slice(packet, packet + bytes));
-    x.decode(bytes, empty ? 1 : 0);
+    if (missing.has(i)) x.cover(size); else x.decode(bytes, empty ? 1 : 0);
     out.set(f32.subarray(sound, sound + size), i * size);
     if (trace) traces.push(readTrace());
   }

@@ -10,7 +10,7 @@
 #define ROOM 60000
 
 Trace trace;
-int nofill;
+int nofill, nocut;
 
 static _Alignas(16) unsigned char encoder[ROOM], decoder[ROOM];
 static float sound[5760 * 2];
@@ -23,8 +23,8 @@ API(packet) unsigned char *packet_(void) { return packet; }
 API(trace) Trace *trace_(void) { return &trace; }
 
 /* mode: 0 Opus chooses, 1 speech (SILK), 2 music (CELT). Returns the delay in
-   samples, or a negative error. */
-API(start) int start(int bitrate, int mode, int constant) {
+   samples, or a negative error. whole: never cut a slice into short pieces. */
+API(start) int start(int bitrate, int mode, int constant, int whole) {
   if (opus_encoder_get_size(1) > ROOM || opus_decoder_get_size(1) > ROOM) return -100;
   int e = opus_encoder_init(enc, 48000, 1, OPUS_APPLICATION_AUDIO);
   if (!e) e = opus_decoder_init(dec, 48000, 1);
@@ -36,6 +36,7 @@ API(start) int start(int bitrate, int mode, int constant) {
   opus_int32 delay = 0;
   opus_encoder_ctl(enc, OPUS_GET_LOOKAHEAD(&delay));
   nofill = 0;
+  nocut = whole;
   return delay;
 }
 
@@ -50,6 +51,9 @@ API(decode) int decode(int bytes, int leave_empty) {
   nofill = leave_empty;
   return opus_decode_float(dec, packet, bytes, sound, 5760, 0);
 }
+
+/* A packet never came: cover the gap with n samples, in `sound`. */
+API(cover) int cover(int n) { return opus_decode_float(dec, NULL, 0, sound, n, 0); }
 
 API(restart_decoder) int restart_decoder(void) { return opus_decoder_init(dec, 48000, 1); }
 

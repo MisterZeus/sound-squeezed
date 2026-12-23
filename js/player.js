@@ -34,9 +34,9 @@ export class Player {
 
   /**
    * Start, or swap to other samples at the same moment. `from` is 0-1.
-   * Starting fades in gently. Swaps are quick.
+   * Starting fades in gently. Swaps are quick. `rate` is the speed: 1 is normal.
    */
-  play(samples, from, starting = false) {
+  play(samples, from, starting = false, rate = 1) {
     const ctx = ready();
     if (!this.out) {
       this.out = ctx.createGain();
@@ -59,12 +59,13 @@ export class Player {
     this.source = ctx.createBufferSource();
     this.source.buffer = buffer;
     this.source.loop = true;
+    this.source.playbackRate.value = this.rate = rate;
     this.gain = ctx.createGain();
     this.gain.gain.setValueAtTime(0, ctx.currentTime);
     this.gain.gain.linearRampToValueAtTime(1, ctx.currentTime + FADE);
     this.source.connect(this.gain).connect(this.fade);
     this.source.start(0, at * this.length);
-    this.zero = ctx.currentTime - at * this.length;
+    this.zero = ctx.currentTime - (at * this.length) / rate;
   }
 
   // Squared, because hearing isn't linear: halfway then sounds about half as loud.
@@ -79,7 +80,7 @@ export class Player {
   get blocked() { return this.playing && context.state !== "running"; }
 
   /** How far through, 0-1. */
-  position() { return (((context.currentTime - this.zero) / this.length) % 1 + 1) % 1; }
+  position() { return ((((context.currentTime - this.zero) * this.rate) / this.length) % 1 + 1) % 1; }
 
   silence() {
     if (!this.source) return;

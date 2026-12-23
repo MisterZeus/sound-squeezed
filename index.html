@@ -38,6 +38,7 @@
   <link rel="modulepreload" href="js/player.js">
   <link rel="modulepreload" href="js/playground.js">
   <link rel="modulepreload" href="js/range-demo.js">
+  <link rel="modulepreload" href="js/repair-sections.js">
   <link rel="modulepreload" href="js/sections.js">
   <link rel="modulepreload" href="js/sound-demo.js">
   <link rel="modulepreload" href="js/sounds.js">
@@ -73,6 +74,8 @@
           <li><a href="#holes">Filling the holes</a></li>
           <li><a href="#range">Squeezing out the last drops</a></li>
           <li><a href="#packet">The packet</a></li>
+          <li><a href="#lost">Lost packets</a></li>
+          <li><a href="#smear">Smeared hits</a></li>
         </ol>
         <p><a href="#playground">Playground</a></p>
       </nav>
@@ -103,7 +106,7 @@
           <summary>The technical bit</summary>
           <p>The spec calls a slice a frame. Its length can be 2.5, 5, 10, 20, 40 or 60 ms (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-2.1.4">section 2.1.4</a>). One packet can hold several frames, up to 120 ms.</p>
           <p>The delay shown is one slice plus 6.5 ms that this encoder looks ahead. A low-delay setting cuts the 6.5 ms to 2.5, for 5 ms in all with the shortest slices.</p>
-          <p>When something sudden happens, such as a drum hit, Opus can cut a slice into up to eight shorter ones so the hit doesn't smear backwards in time (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.1">section 4.3.1</a>).</p>
+          <p>When something sudden happens, such as a drum hit, Opus can cut a slice into up to eight shorter ones so the hit doesn't smear backwards in time, as <a href="#smear">section 11</a> shows (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.1">section 4.3.1</a>).</p>
         </details>
       </div>
     </section>
@@ -177,7 +180,7 @@
           <p>At low bitrates, many high bands get no pulses at all. Leave them silent and the sound turns dull and watery, as holes open and close from slice to slice.</p>
           <p>But the decoder does know how loud each band should be. So it borrows a shape from lower down, a copy of pitches it already has, and scales it to fit. The detail is wrong, but the loudness is right, and up there that's most of what you hear.</p>
           <p>This only happens in bands that got no pulses, which are nearly always high ones. The low bands get their pulses first.</p>
-          <p>Sudden hits are different. Opus cuts those slices into eight short pieces, and a few pulses can't cover all eight. So a band can go silent for an instant, even a low one. Opus covers those gaps with a little quiet noise.</p>
+          <p>Sudden hits are different. Opus cuts those slices into eight short pieces (<a href="#smear">section 11</a> explains why), and a few pulses can't cover all eight. So a band can go silent for an instant, even a low one. Opus covers those gaps with a little quiet noise.</p>
           <p>It costs next to <strong>nothing</strong>. The packets for <em>Holes left</em> and <em>Holes filled</em> are exactly the same.</p>
           <p class="hint">Listen for the shaker, the “tss” between the notes. With holes left it goes dull. With them filled it's crisp again. If you've read <a href="https://greeky.org/helpful-noise/">Helpful Noise</a>, this will feel familiar: a little made-up detail beats a gap.</p>
         <details class="extra">
@@ -220,6 +223,41 @@
       </div>
     </section>
 
+    <section class="demo" id="lost" data-section="lost">
+      <div class="text">
+        <h2>10. Lost packets</h2>
+          <p>Packets sent across the internet sometimes don't turn up. A web page can ask for them again. A phone call can't: the next slice of sound is due in 20 ms, and something has to play.</p>
+          <p>Silence is a poor choice. Even one missing slice makes the sound drop out with a click. So the decoder makes something up. It looks back over what it has just played, finds the stretch that repeats, and carries on repeating it, a little quieter each time.</p>
+          <p>The made-up wave hardly ever matches the real one. It doesn't need to: it only has to sound like more of the same for 20 ms, at about the same loudness. One lost packet here and there is much harder to notice that way. When several go missing in a row, the guess goes stale. After a tenth of a second Opus gives up on it, and plays soft noise with roughly the right balance of pitches instead, fading as it goes.</p>
+          <p class="hint">Press <em>Play Sound</em> and switch between <em>Gaps silent</em> and <em>Gaps covered</em>. <em>Next gap</em> shows you a guess up close, with the sound that should have been there in grey.</p>
+          <p class="hint">Now raise <em>Lost in a row</em>. At 5, a tenth of a second is missing each time, and whole notes start to vanish. Try the voice as well.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>This is packet loss concealment, or PLC (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.4">section 4.4</a>). The standard leaves it up to each decoder, so another one may sound different. You're hearing libopus 1.6.1. It can also be built to use a small neural network for this, which this page leaves out.</p>
+          <p>If the sound was already dying away when the packet went missing, the made-up part dies away faster too.</p>
+          <p>The packet after a gap doesn't put everything right at once. Each slice's loudness is sent as a change from the slice before, so a wrong guess can linger for a few packets. An encoder that expects losses can lean on the past less, which costs a few more bits (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-2.1.6">section 2.1.6</a>).</p>
+          <p>The speech path has another trick. It can tuck a rough copy of an important packet inside the next one (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-2.1.7">section 2.1.7</a>). This demo uses the music path, which can't.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="smear" data-section="smear">
+      <div class="text">
+        <h2>11. Smeared hits</h2>
+          <p>Everything so far relies on looking at a whole slice at once. That has a weak spot: sudden sounds.</p>
+          <p>Rounding a slice's pitches makes small mistakes, and each pitch lasts for the whole slice, so the mistakes do too. In steady music they hide under the sound. But picture a silent slice with one sharp tap near its end. The mistakes now begin <em>before</em> the tap, with nothing to hide them. You hear a little puff of noise leading up to it.</p>
+          <p>So when Opus spots a hit, it cuts that slice into eight short pieces, 2.5 ms each. The mistakes can't stray far from the tap, and the puff all but disappears.</p>
+          <p class="hint">Turn on <em>Slow motion</em>, which plays at a quarter of the speed. Then switch between <em>Never cut</em> and <em>Cut at hits</em>, and listen just before each tap.</p>
+          <p class="hint">Why not always use short pieces? They can't tell neighbouring pitches apart as well, so steady sounds would need more bits. Opus only cuts when there's a hit.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The puff is called pre-echo. The cut slice uses eight short MDCTs in place of one long one, and one flag in the packet says so (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.1">section 4.3.1</a>).</p>
+          <p>The encoder decides, by watching for sudden jumps in loudness. The standard doesn't say how. For <em>Never cut</em>, we switched that off in the real encoder. We also switched off a related tool that trades pitch detail for timing one band at a time. Both versions use nearly the same number of bits.</p>
+          <p>With <em>Cut at hits</em>, nearly silent slices may show as 8 pieces too. The encoder is just being careful.</p>
+        </details>
+      </div>
+    </section>
+
     <section class="demo" id="playground" data-section="playground">
       <div class="text">
         <h2 id="playground-heading" tabindex="-1">Playground</h2>
@@ -247,7 +285,7 @@
       </div>
     </section>
 
-    <p class="next">That's the music path, from start to finish. Still to come: the speech path, stereo, and how Opus covers for lost packets. Until then, try <a href="https://greeky.org/helpful-noise/">Helpful Noise</a> or <a href="https://greeky.org/colour-dots/">Colour Dots</a>.</p>
+    <p class="next">That's the music path, from start to finish. Still to come: the speech path, and stereo. Until then, try <a href="https://greeky.org/helpful-noise/">Helpful Noise</a> or <a href="https://greeky.org/colour-dots/">Colour Dots</a>.</p>
   </main>
 
   <footer class="site-footer">

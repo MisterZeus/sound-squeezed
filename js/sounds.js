@@ -80,9 +80,26 @@ function music() {
   return level(out);
 }
 
+/** Sharp wooden taps with silence between them, at uneven times. */
+function taps() {
+  const out = new Float32Array(LENGTH), next = random(9);
+  const times = [0.3, 0.8, 1.05, 1.6, 2.1, 2.35, 2.6, 3.1, 3.65, 4.1, 4.35, 4.9, 5.4, 5.65, 5.9, 6.4, 6.95, 7.4];
+  times.forEach((time, n) => {
+    const start = Math.round((time + 0.003 * n) * RATE), f = n % 3 ? 1150 : 860;
+    for (let i = 0; i < RATE * 0.09; i++) {
+      const t = i / RATE;
+      out[start + i] += Math.min(1, i / 12) * (Math.exp(-t / 0.011) * Math.sin(2 * Math.PI * f * t)
+        + 0.7 * Math.exp(-t / 0.006) * Math.sin(2 * Math.PI * f * 2.71 * t)
+        + 0.5 * Math.exp(-t / 0.003) * Math.sin(2 * Math.PI * f * 5.1 * t) + 0.5 * Math.exp(-t / 0.0015) * (next() * 2 - 1));
+    }
+  });
+  return level(out);
+}
+
 const made = {};
 export const SOUNDS = {
   music: { label: "Music, made in code", make: async () => music() },
+  taps: { label: "Sharp taps, made in code", make: async () => taps() },
   voice: {
     label: "A voice",
     make: async () => {
