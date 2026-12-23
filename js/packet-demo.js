@@ -86,8 +86,8 @@ export class PacketDemo extends SoundDemo {
 }
 
 /** The extra page parts this section needs. */
-export const PACKET_HTML = `<figure class="chart"><div class="bytes" role="img"></div>
-  <figcaption>One packet. The label comes first, then the rest in reading order.</figcaption></figure>
+export const PACKET_HTML = `<figure class="chart"><div class="bytes" role="img" tabindex="0"></div>
+  <figcaption>The label comes first, then the rest in reading order. Scroll inside the box for more.</figcaption></figure>
   <p class="first-byte"></p>`;
 
 export const PACKET_READOUT = [["number", "Packet"], ["whole", "Size"],
