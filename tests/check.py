@@ -24,7 +24,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-SECTIONS = ("raw", "slices", "pitches", "bands", "sharing", "pulses", "holes", "range", "packet", "lost", "smear", "playground")
+SECTIONS = ("raw", "slices", "pitches", "bands", "sharing", "pulses", "holes", "range", "packet", "lost", "smear", "paths", "guess", "repeat",
+            "playground")
 CHECKS = []
 
 
@@ -206,6 +207,45 @@ def cutting_stops_the_smear(b):
     assert whole > -45 and cut < -75, f"before the taps: {whole:.0f} dB never cut, {cut:.0f} dB cut"
     assert weakest > -16, f"the weakest puff is {-weakest:.0f} dB below its tap, so it can't be heard"
     assert abs(sizes - 1) < 0.05, "both should cost about the same"
+
+
+@check
+def speech_path_stays_the_speech_path(b):
+    page = b.open(bypass_csp=True)
+    bad = codec(page, """const voice = await s.getSound('voice'), bad = [], want = { speech: 'SILK', both: 'Hybrid', music: 'CELT' };
+      for (const [mode, name] of Object.entries(want)) for (const bitrate of [10000, 16000, 48000])
+        for (const p of c.squeeze(voice, { bitrate, mode }).packets) {
+          const got = c.readFirstByte(p[0]).mode;
+          if (p.length > 2 && got !== name) { bad.push(`${mode} at ${bitrate} used ${got}`); break; }
+        }
+      return bad;""")
+    assert not bad, bad
+
+
+@check
+def paths_differ_as_the_text_says(b):
+    """Section 12: on the voice, speech is closer at 12 kb/s, then levels off while the music path doesn't."""
+    page = b.open(bypass_csp=True)
+    got = codec(page, """const voice = await s.getSound('voice');
+      const at = (bitrate, mode) => snr(voice, c.squeeze(voice, { bitrate, mode }).samples);
+      return Object.fromEntries(['speech', 'music'].map(m => [m, [12000, 20000, 32000, 48000].map(r => at(r, m))]));""")
+    speech, music = got["speech"], got["music"]
+    assert speech[0] > music[0] + 0.5 and speech[1] < music[1], got
+    assert speech[3] - speech[1] < 1 and music[3] - music[1] > 5, got
+
+
+@check
+def guesses_leave_little(b):
+    """Sections 13 and 14: looking back further leaves less, and the real codec's shares are as written."""
+    page = b.open(bypass_csp=True)
+    model, first, second, fit = codec(page, """const g = await import('./js/speech-model.js'), voice = await s.getSound('voice'), low = g.toLow(voice);
+      const model = [0, 1, 2, 4, 16, 32].map(n => g.power(g.guessWith(low, n)) / g.power(low));
+      const r = c.squeeze(voice, { bitrate: 20000, mode: 'speech', trace: 'speech' });
+      const sum = f => r.traces.reduce((a, t) => a + (t ? g.power(t[f]) : 0), 0), said = g.joined(r, 'said', voice.length);
+      return [model, sum('first') / sum('said'), sum('second') / sum('said'), snr(r.samples, said)];""")
+    assert model == sorted(model, reverse=True) and model[0] == 1 and model[4] < 0.02, f"left over: {model}"
+    assert abs(first - 0.027) < 0.002 and abs(second - 0.006) < 0.0007, f"{first:.2%} then {second:.2%}"
+    assert fit > 15, f"the speech signal doesn't line up with what's played: {fit:.0f} dB"
 
 
 @check

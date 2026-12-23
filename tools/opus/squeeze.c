@@ -10,6 +10,7 @@
 #define ROOM 60000
 
 Trace trace;
+Speech speech;
 int nofill, nocut;
 
 static _Alignas(16) unsigned char encoder[ROOM], decoder[ROOM];
@@ -21,8 +22,9 @@ static OpusDecoder *const dec = (OpusDecoder *)decoder;
 API(sound) float *sound_(void) { return sound; }
 API(packet) unsigned char *packet_(void) { return packet; }
 API(trace) Trace *trace_(void) { return &trace; }
+API(speech) Speech *speech_(void) { return &speech; }
 
-/* mode: 0 Opus chooses, 1 speech (SILK), 2 music (CELT). Returns the delay in
+/* mode: 0 Opus chooses, 1 speech (SILK), 2 music (CELT), 3 both (hybrid). Returns the delay in
    samples, or a negative error. whole: never cut a slice into short pieces. */
 API(start) int start(int bitrate, int mode, int constant, int whole) {
   if (opus_encoder_get_size(1) > ROOM || opus_decoder_get_size(1) > ROOM) return -100;
@@ -32,7 +34,11 @@ API(start) int start(int bitrate, int mode, int constant, int whole) {
   opus_encoder_ctl(enc, OPUS_SET_BITRATE(bitrate));
   opus_encoder_ctl(enc, OPUS_SET_COMPLEXITY(10));
   opus_encoder_ctl(enc, OPUS_SET_VBR(!constant));
-  if (mode) opus_encoder_ctl(enc, OPUS_SET_FORCE_MODE(mode == 1 ? MODE_SILK_ONLY : MODE_CELT_ONLY));
+  if (mode) opus_encoder_ctl(enc, OPUS_SET_FORCE_MODE(mode == 1 ? MODE_SILK_ONLY : mode == 2 ? MODE_CELT_ONLY : MODE_HYBRID));
+  /* Speech alone stops at 8,000 Hz. Allowed any higher, Opus adds the music path. */
+  if (mode == 1) opus_encoder_ctl(enc, OPUS_SET_MAX_BANDWIDTH(OPUS_BANDWIDTH_WIDEBAND));
+  /* Both only makes sense with the highest pitches in. */
+  if (mode == 3) opus_encoder_ctl(enc, OPUS_SET_BANDWIDTH(OPUS_BANDWIDTH_FULLBAND));
   opus_int32 delay = 0;
   opus_encoder_ctl(enc, OPUS_GET_LOOKAHEAD(&delay));
   nofill = 0;
@@ -43,6 +49,7 @@ API(start) int start(int bitrate, int mode, int constant, int whole) {
 /* Squeeze the n samples in `sound` into `packet`. Returns its size in bytes. */
 API(encode) int encode(int n) {
   __builtin_memset(&trace, 0, sizeof trace);
+  __builtin_memset(&speech, 0, sizeof speech);
   return opus_encode_float(enc, sound, n, packet, sizeof packet);
 }
 

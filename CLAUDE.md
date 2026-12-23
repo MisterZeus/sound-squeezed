@@ -7,7 +7,7 @@ decisions there. [README.md](README.md) has the code map.
 - No build step for the page. Serve the folder (`python3 -m http.server`); ES modules don't load from `file://`.
 - Style, controls and conventions follow MisterZeus/helpful-noise and MisterZeus/colour-dots. Keep `abbr-tips.js`, `address.js`, `csp-report.js` and `controls.js` in step with them.
 - Show the real codec's own numbers wherever possible. Where a demo uses a simplified copy (`js/model.js`), the text must say so.
-- `trace.h` and `readTrace()` in `js/codec.js` must list the same fields in the same order. After changing anything in `tools/opus/`, run `build.sh`, which makes both `opus.wasm` and `js/opus-plain.js`. They must give identical results.
+- `trace.h` and `readTrace()` and `readSpeech()` in `js/codec.js` must list the same fields in the same order. After changing anything in `tools/opus/`, run `build.sh`, which makes both `opus.wasm` and `js/opus-plain.js`. They must give identical results.
 - Check facts about Opus against RFC 6716, and link the section in "The technical bit".
 - Main text in plain English; real terms, numbers and links go in the fold-outs. British spelling, short sentences. Explain terms with `<abbr title>`.
 - The page has a strict Content-Security-Policy: no inline styles or scripts in HTML. `wasm-unsafe-eval` is there for Opus.

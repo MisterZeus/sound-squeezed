@@ -10,6 +10,7 @@ import { PacketDemo, PACKET_HTML, PACKET_READOUT } from "./packet-demo.js";
 import { LEAST, MOST, Playground, SIZES } from "./playground.js";
 import { RangeDemo } from "./range-demo.js";
 import { LostSection, SmearSection } from "./repair-sections.js";
+import { GuessNextSection, PathSection, RepeatSection } from "./speech-sections.js";
 import { BandSection, HoleSection, PitchSection, PulseSection, RawSection, ShareSection, SliceSection } from "./sections.js";
 
 // Small steps at low bitrates, where the ear can tell, and bigger ones higher up.
@@ -124,13 +125,46 @@ const SECTIONS = {
     readout: [["pieces", "This slice is in"], ["length", "Each lasts"], ["bits", "Bits in this slice"]],
     state: { ...start, sound: "taps", at: 0.2005, method: "whole", bitrate: 24, slow: false },
   },
+  paths: {
+    type: PathSection,
+    versions: { original: "Original", speech: "Speech", both: "Both", music: "Music" },
+    charts: [{ name: "paths", side: `Loudness, in ${dB}. Same scale as section 3`, label: "How loud each band is, coloured by the path that made it", caption: `<span class="key accent"></span>Speech path <span class="key second"></span>Music path <span class="key ink"></span>Original` }],
+    controls: [bitrate(10, 48)],
+    readout: [["choice", "Opus would choose"], ["top", "Highest pitch kept"], ["rate", "Real bitrate"]],
+    own: true,
+    state: { ...start, sound: "voice", at: 0.3, method: "speech", bitrate: 16 },
+  },
+  guess: {
+    type: GuessNextSection,
+    versions: { voice: "Voice", guesses: "Guesses", mistakes: "Mistakes" },
+    charts: [{ name: "guess", side: HEIGHT, label: "A few thousandths of a second, sample by sample, with the guess for each", caption: `<span class="key accent"></span>Real <span class="key ink"></span>Guess <span class="key second"></span>Mistake` }],
+    controls: [
+      { kind: "range", key: "look", label: "Looks back at", min: 0, max: 32, format: v => `${v}` },
+      { kind: "toggle", key: "loud", label: "Turn up mistakes" },
+    ],
+    readout: [["look", "Each guess uses"], ["left", "Power left in the mistakes"], ["saved", "Bits saved on each sample"]],
+    own: true,
+    state: { ...start, sound: "voice", at: 0.1679, method: "mistakes", look: 16, loud: true },
+  },
+  repeat: {
+    type: RepeatSection,
+    versions: { voice: "Voice", first: "After one guess", second: "After both" },
+    charts: [
+      { name: "voice", side: HEIGHT, label: "The voice over a twenty-fifth of a second, with its cycles striped", caption: "The voice, as the speech path plays it." },
+      { name: "left", side: "What's left, magnified", label: "The mistakes left after the first guess and after both", caption: `<span class="key grey"></span>After one guess <span class="key second"></span>After both` },
+    ],
+    controls: [bitrate(8, 32), { kind: "toggle", key: "loud", label: "Turn up what's left" }],
+    readout: [["kind", "This slice is"], ["pitch", "Cycles a second"], ["one", "Power left after one"], ["two", "Power left after both"], ["settings", "Bits for the rules"], ["mistakes", "Bits for mistakes"]],
+    own: true,
+    state: { ...start, sound: "voice", at: 0.1454, method: "second", bitrate: 20, loud: true },
+  },
   playground: {
     type: Playground,
     versions: { original: "Original", opus: "Opus", lost: "What was lost" },
     charts: [{ name: "spectrum", side: `Loudness, in ${dB}. Same scale as section 3`, label: "How loud each band is now, with the original's level marked", caption: "Loudness of each band. The lines mark the original." }],
     controls: [
       bitrate(LEAST, MOST),
-      { kind: "select", key: "mode", label: "Path", options: [["auto", "Let Opus choose"], ["speech", "Speech (SILK)"], ["music", "Music (CELT)"]] },
+      { kind: "select", key: "mode", label: "Path", options: [["auto", "Let Opus choose"], ["speech", "Speech (SILK)"], ["music", "Music (CELT)"], ["both", "Both (hybrid)"]] },
       { kind: "select", key: "slice", label: "Slice length", options: SIZES },
       { kind: "toggle", key: "constant", label: "Same size packets" },
     ],

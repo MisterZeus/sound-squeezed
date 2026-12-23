@@ -14,7 +14,7 @@ import { allowSound, Player, readSound, record } from "./player.js";
 import { getSound, own, setOwnSound, soundKey, soundNow, SOUNDS } from "./sounds.js";
 
 const RECORD_SECONDS = 5;
-const LIGHT = new Set(["at", "method", "volume", "band", "slow"]);  // these never change the sounds themselves
+const LIGHT = new Set(["at", "method", "volume", "band", "slow", "loud"]);  // these never change the sounds themselves
 
 let codec;
 /** Load Opus once, for whichever section needs it first. */
@@ -38,7 +38,7 @@ export function remember(key, make) {
   }
   const v = make();
   recent.set(key, v);
-  if (recent.size > 6) recent.delete(recent.keys().next().value);
+  if (recent.size > 14) recent.delete(recent.keys().next().value);
   return v;
 }
 
@@ -137,7 +137,7 @@ export class SoundDemo extends Demo {
       // Wait for the slider to rest a moment, as this can take a while on a phone.
       clearTimeout(this.timer);
       if (this.near) this.timer = setTimeout(() => this.settle(), 90);
-    } else if (this.playing && (key === "method" || key === "at" || key === "slow")) {
+    } else if (this.playing && key !== "volume" && key !== "band") {
       if (key === "at") this.player.silence();
       this.swap ??= requestAnimationFrame(() => {
         this.swap = null;

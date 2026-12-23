@@ -6,7 +6,7 @@ runs the real Opus encoder and decoder in the browser. Sibling to
 [Colour Dots](https://github.com/MisterZeus/colour-dots) and
 [Helpful Noise](https://github.com/MisterZeus/helpful-noise).
 
-The music path (sections 1 to 9), what goes wrong and how it's fixed (10 and 11), and the playground are built. See
+The music path (sections 1 to 9), what goes wrong and how it's fixed (10 and 11), the speech path (12 to 14), and the playground are built. See
 [PLAN.md](PLAN.md) for the rest. It's at <https://greeky.org/sound-squeezed/>.
 
 No build step for the page. ES modules need HTTP, so to run it locally:
@@ -28,6 +28,7 @@ python3 -m http.server
 | `js/range-demo.js` | Section 8: the toy range coder |
 | `js/packet-demo.js` | Section 9: the packet, byte by byte |
 | `js/repair-sections.js` | Sections 10 and 11: lost packets, and smeared hits |
+| `js/speech-sections.js`, `js/speech-model.js` | Sections 12 to 14: the speech path, and a small copy of its first guess |
 | `js/playground.js`, `js/ogg.js` | The playground, its links, and `.opus` files |
 | `js/address.js` | The address bar, and staying put after a refresh |
 | `js/charts.js` | Drawing helpers |

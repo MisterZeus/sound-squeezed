@@ -55,12 +55,23 @@ function readTrace() {
     boost, resolution, coded, trim, spread, pitch, silence, bands, made };
 }
 
-export const MODES = { auto: 0, speech: 1, music: 2 };
+/** The Speech struct in trace.h, in the same order. Null if SILK wasn't used. */
+function readSpeech() {
+  let at = x.speech() / 4;
+  const ints = n => i32.slice(at, at += n), floats = n => f32.slice(at, at += n);
+  const [rate, n, kind, order, parts] = ints(5);
+  if (!n) return null;
+  const lag = ints(4).slice(0, parts), [settings, mistakes] = ints(2);
+  const [said, first, second] = [0, 0, 0].map(() => floats(320).slice(0, n));
+  return { rate, n, kind, order, lag, settings: settings / 8, mistakes: mistakes / 8, said, first, second };
+}
+
+export const MODES = { auto: 0, speech: 1, music: 2, both: 3 };
 
 /**
  * Squeeze a sound and open it up again.
  * Options: bitrate (bits a second), size (samples a slice), mode (a key of MODES),
- * constant (every packet the same size), trace (keep notes), empty (leave holes),
+ * constant (every packet the same size), trace (keep notes; "speech" for SILK's), empty (leave holes),
  * whole (never cut a slice into short pieces), lost (the numbers of packets that
  * never arrive; the decoder covers for them).
  * Returns { samples, packets, traces, delay, size }. samples lines up with the input.
@@ -80,7 +91,7 @@ export function squeeze(input, { bitrate = 64000, size = 960, mode = "music", co
     packets.push(u8.slice(packet, packet + bytes));
     if (missing.has(i)) x.cover(size); else x.decode(bytes, empty ? 1 : 0);
     out.set(f32.subarray(sound, sound + size), i * size);
-    if (trace) traces.push(readTrace());
+    if (trace === "speech") traces.push(readSpeech()); else if (trace) traces.push(readTrace());
   }
   return { samples: out.slice(delay, delay + input.length), packets, traces, delay, size };
 }
