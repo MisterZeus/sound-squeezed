@@ -159,7 +159,12 @@ dd:empty::before { content: "\2013"; }  /* hold the space until it's filled in *
 /* --- the range coder and the packet --- */
 .message { margin: 0; min-height: 3em; font-size: 0.95rem; }
 .digits-out { overflow-wrap: anywhere; }
-.bytes { display: grid; grid-template-columns: repeat(auto-fill, minmax(1.75rem, 1fr)); gap: 3px; min-height: 12rem; align-content: start; }
+.bytes { display: grid; grid-template-columns: repeat(auto-fill, minmax(1.75rem, 1fr)); gap: 3px; align-content: start;
+  /* Always the same height, so nothing below moves. It fits most packets at the starting
+     bitrate, and cuts a row in half when there's more, to show that it scrolls. */
+  height: 19.5rem; padding: 0.5rem; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin;
+  scrollbar-color: var(--control-border) transparent; border: 1px solid var(--line); border-radius: var(--radius);
+}
 .bytes i {
   font: 600 0.8rem/1.9 ui-monospace, "Roboto Mono", Menlo, monospace; text-align: center; border-radius: 4px 4px 0 0;
   background: color-mix(in srgb, var(--part) 18%, var(--bg)); border-bottom: 4px solid var(--part);

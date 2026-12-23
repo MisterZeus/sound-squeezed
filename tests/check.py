@@ -442,6 +442,30 @@ def packet_parts_add_up(b):
 
 
 @check
+def nothing_moves_while_playing(b):
+    for width in (320, 390, 1200):
+        page = b.open(width=width)
+        for s in SECTIONS:
+            if s == "range":
+                continue
+            visit(page, s)
+            if s == "packet":
+                set_range(page, s, "bitrate", 999)  # the longest packets
+            heights = page.evaluate("""async s => {
+              const stage = document.querySelector(`#${s} .stage`), at = stage.querySelector('input[id^=ctl-at-]'), seen = new Set();
+              for (let v = 0.005; v < 1; v += 0.0131) {
+                at.value = v;
+                at.dispatchEvent(new Event('input'));
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                seen.add(Math.round(stage.getBoundingClientRect().height));
+              }
+              return [...seen];
+            }""", s)
+            assert len(heights) == 1, f"{s} changes height at {width} px: {sorted(heights)}"
+        page.close()
+
+
+@check
 def playground_links(b):
     page = b.open("#playground?s=voice&v=lost&b=10&f=1920&m=speech&c=1")
     visit(page, "playground")

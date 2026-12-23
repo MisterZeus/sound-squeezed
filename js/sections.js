@@ -342,11 +342,11 @@ export class HoleSection extends SoundDemo {
       if (e.made[i] || !t.made[i]) return;
       if (t.filled[b]) borrowed++; else gaps++;
     });
-    this.out("pieces", t.short ? `${t.short} short pieces` : "one piece");
+    this.out("pieces", t.short ? `${t.short} pieces` : "1 piece");
     this.out("bits", number(filled.packets[k].length * 8));
     this.out("empty", `${[...t.pulses].filter(v => !v).length} of ${BANDS}`);
     this.out("holes", `${number(borrowed)} of ${t.n}`);
     this.out("gaps", `${number(gaps)} of ${t.n}`);
-    this.out("cost", t.total[10] > t.total[9] ? "1, to switch the noise on or off" : "none");
+    this.out("cost", t.total[10] > t.total[9] ? "1" : "none");
   }
 }
