@@ -1,5 +1,6 @@
 // The playground: the whole codec, with every setting, links and downloads.
 
+import { addressFor, readAddress, setAddress } from "./address.js";
 import { BANDS, EDGES, MODES, RATE, readFirstByte, sliceAt, toPitches } from "./codec.js";
 import { bandAxis, bandX, FOOT, prepare } from "./charts.js";
 import { number } from "./demo.js";
@@ -68,21 +69,21 @@ export class Playground extends SoundDemo {
 
   changed(key) {
     super.changed(key);
-    if (key !== "volume" && key !== "at") history.replaceState(null, "", this.link());
+    if (key !== "volume" && key !== "at") setAddress(this.query());
   }
 
   // --- links hold settings only, never the reader's sound ---------------------------
 
-  link() {
+  query() {
     const { sound, method, bitrate, slice, mode, constant } = this.state;
     const q = new URLSearchParams({ s: sound === "own" ? "music" : sound, v: method, b: bitrate, f: slice, m: mode, c: constant ? 1 : 0 });
-    return `#playground?${q}`;
+    return q.toString();
   }
 
   /** Take settings from the address, checking every one. Returns whether there were any. */
   loadFromAddress() {
-    const [where, query] = location.hash.split("?");
-    if (where !== "#playground" || !query) return false;
+    const query = readAddress();
+    if (!query) return false;
     const q = new URLSearchParams(query), next = { ...this.initial };
     const pick = (key, name, allowed) => { if (allowed.includes(q.get(name))) next[key] = q.get(name); };
     pick("sound", "s", Object.keys(SOUNDS));
@@ -99,13 +100,13 @@ export class Playground extends SoundDemo {
   }
 
   async copyLink() {
-    const url = new URL(this.link(), location.href).href;
+    const url = new URL(addressFor(this.query()), location.href).href;
     const mine = this.state.sound === "own" ? " It can't carry your sound, so it opens with the music." : "";
     try {
       await navigator.clipboard.writeText(url);
       this.say(`Link copied.${mine}`);
     } catch {
-      history.replaceState(null, "", this.link());
+      setAddress(this.query());
       this.say(`Copy the link from the address bar.${mine}`);
     }
   }

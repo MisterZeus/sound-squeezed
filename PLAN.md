@@ -90,6 +90,10 @@ conventions it follows.
   sound takes about half a second to squeeze, against 0.06 with WebAssembly. With the
   browser's JIT compiler off too, expect 5 seconds or more.
 - **Early taps.** Tapping Play before the sound is ready waits, then plays.
+- **The address bar and refreshing** (`js/address.js`, the same file in all three
+  sibling projects). The address holds the playground's settings only while the playground is on
+  screen. A refresh returns to the same section and place; only a link opened afresh jumps to the
+  playground. Browsers can't restore the place themselves, as the demos are built while the page loads.
 - **Speed.** Sliders wait 90 ms for the reader to pause before squeezing again, and the
   last six results are kept. If a phone stutters, move the codec to a Web Worker.
 - **Security policy.** WebAssembly needs `'wasm-unsafe-eval'` in the page's CSP. It

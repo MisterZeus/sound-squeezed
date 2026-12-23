@@ -340,6 +340,25 @@ def playground_links(b):
 
 
 @check
+def refresh_keeps_the_place(b):
+    page = b.open()
+    top = lambda: page.evaluate("Math.round(document.querySelectorAll('.demo')[1].getBoundingClientRect().top)")
+    page.evaluate("document.getElementById('playground').scrollIntoView()")
+    page.wait_for_timeout(1500)
+    page.eval_on_selector("#playground input[type=range]", "e => { e.value = +e.value + 1; e.dispatchEvent(new Event('input')); }")
+    page.wait_for_timeout(1200)
+    assert page.evaluate("location.hash").startswith("#playground?"), "the address should follow the playground"
+    page.evaluate("document.querySelectorAll('.demo')[1].scrollIntoView()")
+    page.wait_for_timeout(1200)
+    assert page.evaluate("location.hash") == "", "and let go of it elsewhere"
+    before = top()
+    for _ in range(3):
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_timeout(2000)
+        assert abs(top() - before) <= 2, f"moved by {top() - before} px"
+
+
+@check
 def own_sound_and_download(b):
     page = b.open()
     visit(page, "playground")
