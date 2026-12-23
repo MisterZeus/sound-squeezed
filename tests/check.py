@@ -193,14 +193,18 @@ def losses_are_as_asked(b):
 @check
 def cutting_stops_the_smear(b):
     page = b.open(bypass_csp=True)
-    whole, cut, sizes = codec(page, """const taps = await s.getSound('taps'), hits = [], o = { bitrate: 32000, trace: true };
+    whole, cut, sizes, weakest = codec(page, """const taps = await s.getSound('taps'), hits = [], o = { bitrate: 24000, trace: true };
       for (let i = 500, quiet = 500; i < taps.length; i++) if (Math.abs(taps[i]) > 1e-4) { if (quiet > 2000) hits.push(i); quiet = 0; } else quiet++;
       // From 10 to 5 ms before each tap, where the original is silent.
       const before = x => hits.map(h => { let e = 1e-12; for (let i = h - 480; i < h - 240; i++) e += x[i] ** 2 / 240; return 10 * Math.log10(e); }).sort((a, b) => a - b)[hits.length >> 1];
       const w = c.squeeze(taps, { ...o, whole: true }), k = c.squeeze(taps, o), size = r => r.packets.reduce((a, p) => a + p.length, 0);
-      if (w.traces.some(t => t.short) || !hits.every(h => k.traces[c.sliceAt(h, k)].short)) return [0, 0, 0];
-      return [before(w.samples), before(k.samples), size(w) / size(k)];""")
+      if (w.traces.some(t => t.short) || !hits.every(h => k.traces[c.sliceAt(h, k)].short)) return [0, 0, 0, 0];
+      // The weakest puff, against its tap, by plain loudness from 15 ms before.
+      const power = (x, a, b) => { let e = 1e-12; for (let i = a; i < b; i++) e += x[i] ** 2; return 10 * Math.log10(e); };
+      const weakest = Math.min(...hits.map(h => power(w.samples, h - 720, h - 24) - power(taps, h, h + 1500)));
+      return [before(w.samples), before(k.samples), size(w) / size(k), weakest];""")
     assert whole > -45 and cut < -75, f"before the taps: {whole:.0f} dB never cut, {cut:.0f} dB cut"
+    assert weakest > -16, f"the weakest puff is {-weakest:.0f} dB below its tap, so it can't be heard"
     assert abs(sizes - 1) < 0.05, "both should cost about the same"
 
 

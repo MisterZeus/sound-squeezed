@@ -96,6 +96,8 @@ conventions it follows.
 - **Section 11's switch** (`nocut`) turns off the encoder's short blocks and its per-band
   time-against-pitch trade, for "Never cut". Ten to five milliseconds before a tap, that leaves about
   -30 dB of noise, against about -88 dB with cutting on.
+- **The taps** all land 17 to 19 ms into a slice. At first they were spread about, and those near the
+  start of a slice had puffs that showed on the chart but couldn't be heard.
 - **Section 4** rounds the average level of each band's pitches, so all bands share the
   grey lines across the chart. Opus rounds a band's total, less a fixed amount per band.
 - **Section 6** leaves out spreading and band splitting, and says so.
