@@ -125,6 +125,27 @@ def holes_change_sound_not_packets(b):
 
 
 @check
+def shaker_can_be_heard(b):
+    page = b.open(bypass_csp=True)
+    # Levels in dB, weighted like hearing, over the 60 ms from each strong shake.
+    whole, shaker, empty, filled = codec(page, """const o = { bitrate: 12000 };
+      const weight = f => { const g = f * f; return (12194 ** 2 * g * g / ((g + 424.4) * Math.sqrt((g + 11599) * (g + 544496)) * (g + 12194 ** 2))) ** 2; };
+      const level = (sound, low, high) => {
+        const slices = c.toPitches(sound);
+        let sum = 0;
+        for (let hit = 0; hit < 32; hit++) for (let k = 0; k < 3; k++) {
+          const s = slices[Math.floor((hit * 0.25 + 0.125) * 50 + 0.3) + k] ?? [];
+          s.forEach((v, i) => { const f = (i + 0.5) * 25; if (f >= low && f < high) sum += v * v * weight(f); });
+        }
+        return 10 * Math.log10(sum);
+      };
+      return [level(music, 20, 20000), level(music, 5000, 12000), level(c.squeeze(music, { ...o, empty: true }).samples, 5000, 12000),
+        level(c.squeeze(music, o).samples, 5000, 12000)];""")
+    assert whole - shaker < 10, f"the shaker is {whole - shaker:.0f} dB below the music"
+    assert filled - empty > 6, f"filling the holes only adds {filled - empty:.1f} dB"
+
+
+@check
 def stages_add_up(b):
     page = b.open(bypass_csp=True)
     bad = codec(page, """const r = c.squeeze(music, { bitrate: 32000, trace: true }), bad = [];
@@ -328,7 +349,9 @@ def pulses_chart_zooms_to_the_band(b):
     page = b.open()
     visit(page, "pulses")
     set_range(page, "pulses", "band", 20)
-    for pulses in (1, 4, 24):
+    # A pulse can cover the tallest real bar, so less of the shape shows through then.
+    for version, pulses, least in (("original", 4, 0.6), ("pulses", 1, 0.4), ("pulses", 4, 0.3), ("pulses", 24, 0.3)):
+        page.click(f"#pulses [data-version={version}]")
         set_range(page, "pulses", "pulses", pulses)
         # The grey bars, which are see-through, should reach well up the chart.
         reach = page.eval_on_selector("#pulses canvas", """e => {
@@ -345,7 +368,7 @@ def pulses_chart_zooms_to_the_band(b):
           }
           return most;
         }""")
-        assert reach > 0.5, f"with {pulses} pulses, the real shape fills only {reach:.0%} of the height"
+        assert reach > least, f"{version}, {pulses} pulses: the real shape fills only {reach:.0%} of the height"
 
 
 @check
@@ -358,6 +381,7 @@ def pulses_chart_always_has_numbers(b):
         real.call(this, t, x, y);
       };""")
     page.reload(wait_until="domcontentloaded")
+    page.wait_for_timeout(1800)  # a refreshed page holds its place at first, unless touched
     visit(page, "pulses")
     bad = page.evaluate("""async () => {
       const set = (key, v) => { const e = document.querySelector(`#pulses input[id^=ctl-${key}-]`);

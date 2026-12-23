@@ -177,11 +177,11 @@
           <p>At low bitrates, many high bands get no pulses at all. Leave them silent and the sound turns dull and watery, as holes open and close from slice to slice.</p>
           <p>But the decoder does know how loud each band should be. So it borrows a shape from lower down, a copy of pitches it already has, and scales it to fit. The detail is wrong, but the loudness is right, and up there that's most of what you hear.</p>
           <p>It costs <strong>nothing</strong>. The packets for <em>Holes left</em> and <em>Holes filled</em> are exactly the same.</p>
-          <p class="hint">Listen to the shaker, first with holes left, then filled. If you've read <a href="https://greeky.org/helpful-noise/">Helpful Noise</a>, this will feel familiar: a little made-up detail beats a gap.</p>
+          <p class="hint">Listen for the shaker, the “tss” between the notes. With holes left it goes dull. With them filled it's crisp again. If you've read <a href="https://greeky.org/helpful-noise/">Helpful Noise</a>, this will feel familiar: a little made-up detail beats a gap.</p>
         <details class="extra">
           <summary>The technical bit</summary>
           <p>Opus calls this folding (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.4">section 4.3.4</a>). If there's nothing below to copy, it uses random noise.</p>
-          <p>Both versions come from the real decoder. For <em>Holes left</em>, we changed it to put zeros where it would have filled. In slices cut short for a drum hit, a separate step called <a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.5">anti-collapse</a> fills holes too, and that still runs.</p>
+          <p>Both versions come from the real decoder. For <em>Holes left</em>, we changed it to put zeros where it would have filled. On sudden hits, a separate step called <a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.5">anti-collapse</a> fills holes too, so that's off as well.</p>
         </details>
       </div>
     </section>

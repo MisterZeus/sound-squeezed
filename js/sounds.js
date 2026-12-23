@@ -23,6 +23,19 @@ export function level(samples) {
   return peak > 0 ? samples.map(v => (v * 0.7) / peak) : samples;
 }
 
+const SHAKER = 0.75;
+
+/** A filter that keeps the pitches around `centre` (in Hz). Low q is wide. */
+function bandpass(centre, q) {
+  const w = (2 * Math.PI * centre) / RATE, a = Math.sin(w) / (2 * q), k = 1 / (1 + a);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  return x => {
+    const y = k * (a * (x - x2) + 2 * Math.cos(w) * y1 - (1 - a) * y2);
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+    return y;
+  };
+}
+
 /** Four bars of made-up music: plucked notes, a bass, a drum and a shaker. */
 function music() {
   const out = new Float32Array(LENGTH), next = random(5);
@@ -57,15 +70,11 @@ function music() {
     for (let beat = 0; beat < 4; beat += 2) {  // a soft drum, falling in pitch
       add(bar * 2 + beat / 2, 0.25, t => 0.75 * Math.exp(-t / 0.06) * Math.sin(2 * Math.PI * (48 * t + 5 * (1 - Math.exp(-t / 0.03)))));
     }
-    for (let i = 0; i < 8; i++) {  // a shaker: noise with its low pitches taken out
-      let a = 0, b = 0;
-      const loud = i % 2 ? 0.1 : 0.05;
-      add(bar * 2 + i * 0.25, 0.09, t => {
-        const v = next() * 2 - 1, high = v - 2 * a + b;
-        b = a;
-        a = v;
-        return loud * high * Math.exp(-t / 0.022);
-      });
+    // A shaker: bursts of noise around 7,000 Hz. The strong ones fall between the
+    // notes, where they're easy to hear, and last long enough to go on past the hit.
+    for (let i = 0; i < 16; i++) {
+      const loud = i % 2 ? SHAKER : SHAKER * 0.4, hiss = bandpass(7000, 0.9);
+      add(bar * 2 + i * 0.125, 0.12, t => loud * hiss(next() * 2 - 1) * Math.min(1, t / 0.012) * Math.exp(-t / 0.04));
     }
   });
   return level(out);
