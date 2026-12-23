@@ -133,8 +133,8 @@ def shaker_can_be_heard(b):
       const level = (sound, low, high) => {
         const slices = c.toPitches(sound);
         let sum = 0;
-        for (let hit = 0; hit < 32; hit++) for (let k = 0; k < 3; k++) {
-          const s = slices[Math.floor((hit * 0.25 + 0.125) * 50 + 0.3) + k] ?? [];
+        for (let hit = 0; hit < 16; hit++) for (let k = 0; k < 3; k++) {
+          const s = slices[Math.floor((hit * 0.5 + 0.375) * 50 + 0.3) + k] ?? [];
           s.forEach((v, i) => { const f = (i + 0.5) * 25; if (f >= low && f < high) sum += v * v * weight(f); });
         }
         return 10 * Math.log10(sum);
