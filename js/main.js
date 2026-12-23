@@ -78,12 +78,12 @@ const SECTIONS = {
   pulses: {
     type: PulseSection,
     versions: { original: "Original", pulses: "Pulses" },
-    charts: [{ name: "pulses", side: "Strength of each pitch (1 is the band's strongest)", label: "The pitches of one band, and the pulses that stand in for them", caption: "One band. Grey is the real shape, blue is the pulses." }],
+    charts: [{ name: "pulses", side: "Strength (1 is the whole band in one pitch)", label: "The pitches of one band, and the pulses that stand in for them", caption: "Grey is the real shape, blue is the pulses. An arrow means a pulse is too tall to fit." }],
     controls: [
       { kind: "range", key: "pulses", label: "Pulses", min: 1, max: 24, format: v => `${v}` },
       { kind: "range", key: "band", label: "Band to show", min: 2, max: 20, format: v => `${number(EDGES[v] * 200)} Hz` },
     ],
-    readout: [["size", "This band has"], ["match", "Match with the real shape"], ["ways", "Ways to place the pulses"], ["bits", "Bits to say which"], ["rate", "Shapes, all bands"]],
+    readout: [["size", "This band has"], ["one", "Height of one pulse"], ["match", "Match with the real shape"], ["ways", "Ways to place the pulses"], ["bits", "Bits to say which"], ["rate", "Shapes, all bands"]],
     state: { ...start, method: "pulses", pulses: 4, band: 9 },
   },
   holes: {

@@ -232,6 +232,8 @@ export class ShareSection extends SoundDemo {
 
 // --- 6. Pulses --------------------------------------------------------------------------
 
+const ROOM = 1.5;  // how far above the real shape its chart goes, for the pulses
+
 export class PulseSection extends SoundDemo {
   compute({ sound, pulses }) {
     const original = soundNow(sound), slices = pitchesOf(sound);
@@ -245,21 +247,35 @@ export class PulseSection extends SoundDemo {
     const length = Math.hypot(...wanted), whole = pulsesFor(wanted, k), got = scaled(whole, length);
     const [ctx, w, h] = prepare(this.chart("pulses"));
     const middle = h / 2, step = w / n;
-    let peak = 1e-6;
-    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(wanted[i]), Math.abs(got[i]));
-    const y = v => (v / peak) * (h / 2 - 18);
-    const gap = Math.min(6, step * 0.15), strongest = y(Math.max(1e-6, ...wanted.map(Math.abs)));
-    sideAxis(ctx, c, w, [[middle - strongest, 1], [middle, 0], [middle + strongest, -1]]);
+    const drawn = this.state.method !== "original";
+    // Heights are shares of the band's whole strength, as Opus sees them. Zoom to
+    // the real shape: a few pulses in a wide band would tower over it, so the
+    // tallest are cut short and given an arrow.
+    const unit = Math.max(1e-6, length), highest = a => a.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-6);
+    const real = highest(wanted), top = drawn ? Math.min(ROOM * real, Math.max(real, highest(got))) : real;
+    const room = h / 2 - 18, y = v => (v / top) * room;
+    const gap = Math.min(6, step * 0.15), mark = roundBelow(top / unit);
+    const marks = [-2, -1, 0, 1, 2].map(i => +(i * mark).toPrecision(1)).filter(v => Math.abs(v) * unit <= top);
+    if (length >= 1e-5) sideAxis(ctx, c, w, marks.map(v => [middle - y(v * unit), v]));
     for (let i = 0; i < n; i++) {
       ctx.fillStyle = c.muted;
       ctx.globalAlpha = 0.45;
       ctx.fillRect(i * step + gap / 2, middle, Math.max(0.75, step - gap), -y(wanted[i]));
       ctx.globalAlpha = 1;
-      if (!whole[i] || this.state.method === "original") continue;
+      if (!whole[i] || !drawn) continue;
       ctx.fillStyle = c.accent;
-      const thin = Math.max(1.5, (step - gap) * 0.45), tall = y(got[i]);
-      ctx.fillRect(i * step + step / 2 - thin / 2, middle, thin, -tall);
-      if (step > 22) text(ctx, c, `${whole[i] > 0 ? "+" : "−"}${Math.abs(whole[i])}`, (i + 0.5) * step, middle - tall + (tall > 0 ? -5 : 14), "center", c.fg);
+      const up = Math.sign(got[i]), cut = Math.abs(got[i]) > top * 1.001, tall = up * Math.min(room, Math.abs(y(got[i])));
+      const thin = Math.max(1.5, (step - gap) * 0.45), x = (i + 0.5) * step;
+      ctx.fillRect(x - thin / 2, middle, thin, -tall);
+      if (cut) {
+        const half = Math.max(4, thin * 0.8), tip = middle - tall;
+        ctx.beginPath();
+        ctx.moveTo(x - half, tip);
+        ctx.lineTo(x + half, tip);
+        ctx.lineTo(x, tip - up * 9);
+        ctx.fill();
+      }
+      if (step > 22) text(ctx, c, `${whole[i] > 0 ? "+" : "−"}${Math.abs(whole[i])}`, (i + 0.5) * step, middle - tall + (tall > 0 ? -5 : 14) - (cut ? up * 9 : 0), "center", c.fg);
     }
     ctx.strokeStyle = c.muted;
     ctx.beginPath(); ctx.moveTo(0, middle + 0.5); ctx.lineTo(w, middle + 0.5); ctx.stroke();
@@ -267,6 +283,8 @@ export class PulseSection extends SoundDemo {
     let all = 0;
     for (let i = 0; i < BANDS; i++) all += Math.log2(waysToPlace(bandSize(i), k));
     this.out("size", `${n} pitches`);
+    const one = Math.abs(got.find((_, i) => whole[i]) / whole.find(v => v)) / unit;
+    this.out("one", length < 1e-5 ? "silent" : one.toFixed(2));
     this.out("match", length < 1e-5 ? "silent" : `${Math.round(match(wanted, got) * 100)}%`);
     this.out("ways", ways < 1e6 ? number(ways) : `about ${big(ways)}`);
     this.out("bits", `${Math.log2(ways).toFixed(1)}`);
