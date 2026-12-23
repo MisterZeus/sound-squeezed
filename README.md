@@ -28,6 +28,7 @@ python3 -m http.server
 | `js/range-demo.js` | Section 8: the toy range coder |
 | `js/packet-demo.js` | Section 9: the packet, byte by byte |
 | `js/playground.js`, `js/ogg.js` | The playground, its links, and `.opus` files |
+| `js/address.js` | The address bar, and staying put after a refresh |
 | `js/charts.js` | Drawing helpers |
 | `js/sounds.js`, `js/player.js` | The sounds; playing and recording |
 | `js/hero.js` | The wave in the header |

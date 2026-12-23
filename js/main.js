@@ -2,6 +2,7 @@
 // write its prose in index.html and add an entry here.
 
 import { initAbbrTips } from "./abbr-tips.js";
+import { keepPlace, openedAfresh, watchPlayground } from "./address.js";
 import { EDGES } from "./codec.js";
 import { number } from "./demo.js";
 import { initHero } from "./hero.js";
@@ -124,7 +125,9 @@ for (const root of document.querySelectorAll(".demo")) {
   const demo = new config.type(root, config);
   if (root.id === "playground") playground = demo;
 }
-const go = () => { if (playground.loadFromAddress()) document.getElementById("playground").scrollIntoView(); };
-go();
-addEventListener("hashchange", go);
+const section = document.getElementById("playground");
+if (playground.loadFromAddress() && openedAfresh()) section.scrollIntoView();
+addEventListener("hashchange", () => { if (playground.loadFromAddress()) section.scrollIntoView(); });
+watchPlayground(section);
+keepPlace();
 initAbbrTips({ focusable: ".text abbr" });
