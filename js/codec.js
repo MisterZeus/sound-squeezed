@@ -12,8 +12,11 @@ const MOST = 960;
 
 let x, f32, i32, u8;
 
+export const NO_WASM = "WebAssembly is off";
+
 /** Load the codec. `bytes` is for tests; the page fetches it. */
 export async function load(bytes) {
+  if (typeof WebAssembly === "undefined") throw new Error(NO_WASM);
   bytes ??= await fetch(new URL("../opus.wasm", import.meta.url)).then(r => {
     if (!r.ok) throw new Error(`opus.wasm: ${r.status}`);
     return r.arrayBuffer();

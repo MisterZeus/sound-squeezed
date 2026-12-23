@@ -7,10 +7,10 @@
 // A subclass lists its versions, charts and controls in its config, works out
 // the versions in `compute(settings)`, and draws in `show(result, colours)`.
 
-import { load, RATE, squeeze } from "./codec.js";
+import { load, NO_WASM, RATE, squeeze } from "./codec.js";
 import { colours } from "./charts.js";
 import { Demo, percent } from "./demo.js";
-import { Player, readSound, record } from "./player.js";
+import { allowSound, Player, readSound, record } from "./player.js";
 import { getSound, own, setOwnSound, soundKey, soundNow, SOUNDS } from "./sounds.js";
 
 const RECORD_SECONDS = 5;
@@ -18,7 +18,15 @@ const LIGHT = new Set(["at", "method", "volume", "band"]);  // these never chang
 
 let codec;
 /** Load Opus once, for whichever section needs it first. */
-const codecReady = () => (codec ??= load());
+const codecReady = () => (codec ??= load().catch(e => {
+  codec = null;  // so that the next try starts afresh
+  throw e;
+}));
+
+/** What to tell the reader when a sound can't be made ready. */
+const whatWentWrong = e => (e.message === NO_WASM
+  ? "This browser has WebAssembly switched off, and this page needs it to run Opus. A security setting may be blocking it."
+  : `The sound couldn't be made ready. Tap Play Sound to try again. (${e.name}: ${e.message})`);
 
 // Whole-sound results are slow to make and big, so sections share the last few.
 const recent = new Map();
@@ -96,10 +104,15 @@ export class SoundDemo extends Demo {
       this.say(this.config.own ? "Your sounds stay on this device. They're never uploaded or kept." : "");
     } catch (e) {
       console.error(e);
-      if (turn === this.turn) this.say("Something went wrong getting the sound ready. Try reloading the page.");
+      if (turn !== this.turn) return;
+      this.cancelWait();
+      this.say(whatWentWrong(e));
       return;
     }
-    if (this.playing) this.player.play(this.samples(), this.state.at);
+    if (this.waiting) {
+      this.cancelWait();
+      this.play();
+    } else if (this.playing) this.player.play(this.samples(), this.state.at);
     this.controlFor.at.sync();
     this.schedule();
   }
@@ -126,11 +139,21 @@ export class SoundDemo extends Demo {
   }
 
   play() {
-    if (!this.result) return;
+    if (!this.result) {  // not ready yet: start as soon as it is
+      if (this.waiting) return this.cancelWait();
+      allowSound();
+      this.waiting = true;
+      this.playButton.textContent = "Getting ready…";
+      this.settle();
+      return;
+    }
     this.player.setVolume(this.state.volume);
     this.player.play(this.samples(), this.state.at, true);
     this.playing = true;
     this.playButton.textContent = "Stop";
+    setTimeout(() => {
+      if (this.playing && this.player.blocked) this.say("Your browser is blocking sound from this page. Check its autoplay setting for this site.");
+    }, 1500);
     let last = 0;
     const step = now => {
       if (!this.playing) return;
@@ -145,7 +168,14 @@ export class SoundDemo extends Demo {
     requestAnimationFrame(step);
   }
 
+  cancelWait() {
+    if (!this.waiting) return;
+    this.waiting = false;
+    this.playButton.textContent = "Play Sound";
+  }
+
   stop() {
+    this.cancelWait();
     this.playing = false;
     this.player.silence();
     this.playButton.textContent = "Play Sound";
