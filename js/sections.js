@@ -232,6 +232,9 @@ export class ShareSection extends SoundDemo {
 
 // --- 6. Pulses --------------------------------------------------------------------------
 
+// A band weaker than this holds nothing but rounding errors. Quieter than anyone
+// could hear is still fine: the chart shows shares of the band's own strength.
+const SILENT = 1e-7;
 const ROOM = 1.5;  // how far above the real shape its chart goes, for the pulses
 
 export class PulseSection extends SoundDemo {
@@ -251,13 +254,14 @@ export class PulseSection extends SoundDemo {
     // Heights are shares of the band's whole strength, as Opus sees them. Zoom to
     // the real shape: a few pulses in a wide band would tower over it, so the
     // tallest are cut short and given an arrow.
-    const unit = Math.max(1e-6, length), highest = a => a.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-6);
-    const real = highest(wanted), top = drawn ? Math.min(ROOM * real, Math.max(real, highest(got))) : real;
+    const silent = length < SILENT, unit = silent ? 1 : length, highest = a => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    const real = silent ? 1 : highest(wanted), top = drawn ? Math.min(ROOM * real, Math.max(real, highest(got))) : real;
     const room = h / 2 - 18, y = v => (v / top) * room;
     const gap = Math.min(6, step * 0.15), mark = roundBelow(top / unit);
-    const marks = [-2, -1, 0, 1, 2].map(i => +(i * mark).toPrecision(1)).filter(v => Math.abs(v) * unit <= top);
-    if (length >= 1e-5) sideAxis(ctx, c, w, marks.map(v => [middle - y(v * unit), v]));
-    for (let i = 0; i < n; i++) {
+    const marks = [-2, -1, 0, 1, 2].map(i => +(i * mark).toPrecision(1)).filter(v => Math.abs(v) * unit <= top * 1.001);
+    if (!silent) sideAxis(ctx, c, w, marks.map(v => [middle - y(v * unit), v]));
+    if (silent) text(ctx, c, "Silent just here", w / 2, middle - 12);
+    for (let i = 0; i < n && !silent; i++) {
       ctx.fillStyle = c.muted;
       ctx.globalAlpha = 0.45;
       ctx.fillRect(i * step + gap / 2, middle, Math.max(0.75, step - gap), -y(wanted[i]));
@@ -282,10 +286,11 @@ export class PulseSection extends SoundDemo {
     const ways = waysToPlace(n, k);
     let all = 0;
     for (let i = 0; i < BANDS; i++) all += Math.log2(waysToPlace(bandSize(i), k));
-    this.out("size", `${n} pitches`);
+    const quiet = !silent && decibels(length / Math.sqrt(n)) < BOTTOM;
+    this.out("size", `${n} pitches${quiet ? ", too quiet to hear" : ""}`);
     const one = Math.abs(got.find((_, i) => whole[i]) / whole.find(v => v)) / unit;
-    this.out("one", length < 1e-5 ? "silent" : one.toFixed(2));
-    this.out("match", length < 1e-5 ? "silent" : `${Math.round(match(wanted, got) * 100)}%`);
+    this.out("one", silent ? "silent" : one.toFixed(2));
+    this.out("match", silent ? "silent" : `${Math.round(match(wanted, got) * 100)}%`);
     this.out("ways", ways < 1e6 ? number(ways) : `about ${big(ways)}`);
     this.out("bits", `${Math.log2(ways).toFixed(1)}`);
     this.out("rate", `${number(Math.round((all * 50) / 1000))},000 bits a second`);

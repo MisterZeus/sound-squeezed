@@ -349,6 +349,33 @@ def pulses_chart_zooms_to_the_band(b):
 
 
 @check
+def pulses_chart_always_has_numbers(b):
+    page = b.open()
+    page.add_init_script("""window.side = [];
+      const real = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (t, x, y) {
+        if (x < 0 && this.canvas.dataset.chart === 'pulses') side.push(t);
+        real.call(this, t, x, y);
+      };""")
+    page.reload(wait_until="domcontentloaded")
+    visit(page, "pulses")
+    bad = page.evaluate("""async () => {
+      const set = (key, v) => { const e = document.querySelector(`#pulses input[id^=ctl-${key}-]`);
+        e.value = v; e.dispatchEvent(new Event('input')); };
+      const bad = [];
+      for (let band = 2; band <= 20; band++) for (let at = 0.01; at < 1; at += 0.045) {
+        side.length = 0;
+        set('band', band); set('at', at);
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const one = document.querySelector('#pulses [data-out=one]').textContent;
+        if (one === 'silent' ? side.length : new Set(side).size < 3 || !(one > 0)) bad.push([band, at.toFixed(3), [...side], one]);
+      }
+      return bad;
+    }""")
+    assert not bad, f"{len(bad)} views, such as {bad[:3]}"
+
+
+@check
 def range_coder_numbers(b):
     page = b.open()
     visit(page, "range")
