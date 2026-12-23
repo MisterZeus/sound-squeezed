@@ -70,11 +70,11 @@ function music() {
     for (let beat = 0; beat < 4; beat += 2) {  // a soft drum, falling in pitch
       add(bar * 2 + beat / 2, 0.25, t => 0.75 * Math.exp(-t / 0.06) * Math.sin(2 * Math.PI * (48 * t + 5 * (1 - Math.exp(-t / 0.03)))));
     }
-    // A shaker: bursts of noise around 7,000 Hz. The strong ones fall between the
-    // notes, where they're easy to hear, and last long enough to go on past the hit.
-    for (let i = 0; i < 16; i++) {
+    // A shaker: bursts of noise around 7,000 Hz. They fall between the notes,
+    // where they're easy to hear, soft and strong by turns. More than this gets annoying.
+    for (let i = 0; i < 8; i++) {
       const loud = i % 2 ? SHAKER : SHAKER * 0.4, hiss = bandpass(7000, 0.9);
-      add(bar * 2 + i * 0.125, 0.12, t => loud * hiss(next() * 2 - 1) * Math.min(1, t / 0.012) * Math.exp(-t / 0.04));
+      add(bar * 2 + i * 0.25 + 0.125, 0.12, t => loud * hiss(next() * 2 - 1) * Math.min(1, t / 0.012) * Math.exp(-t / 0.04));
     }
   });
   return level(out);
