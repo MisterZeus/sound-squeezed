@@ -49,7 +49,8 @@ function readTrace() {
   const bits = ints(BANDS), pulses = ints(BANDS), filled = ints(BANDS), fine = ints(BANDS);
   const boost = ints(BANDS), resolution = ints(BANDS);
   const [coded, trim, spread, pitch, silence, bands] = ints(6);
-  const made = floats(MOST).slice(0, n);
+  // Above the last band sent there's only leftover memory.
+  const made = floats(MOST).slice(0, n).fill(0, Math.min(n, (EDGES[bands] * n) / 120));
   return { n, short, loud, shape, total, raw, coarse, fineLoud, final, bits, pulses, filled, fine,
     boost, resolution, coded, trim, spread, pitch, silence, bands, made };
 }

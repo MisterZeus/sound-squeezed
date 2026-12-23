@@ -86,6 +86,10 @@ conventions it follows.
 - **Section 6's chart** zooms to the real shape, for each band and moment. Pulses more than
   1.5 times taller than it are cut short, with an arrow. Heights are shares of the band's
   whole strength, which is how Opus codes a shape.
+- **Section 7's three colours.** Blue was sent. Orange is folding, in bands or parts of bands with
+  no pulses. Green is anti-collapse, in slices cut into short pieces, where it can reach low bands.
+  Until 2026-12-23 both kinds were orange, which looked as if Opus filled holes everywhere, and
+  leftover memory showed as "sent" above the highest band.
 - **Section 4** rounds the average level of each band's pitches, so all bands share the
   grey lines across the chart. Opus rounds a band's total, less a fixed amount per band.
 - **Section 6** leaves out spreading and band splitting, and says so.

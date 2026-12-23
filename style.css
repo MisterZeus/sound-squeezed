@@ -9,6 +9,7 @@
   --link: #2259b5;
   --ink: #2259b5;             /* the title and wave in the header */
   --second: #c2540a;          /* the other colour in charts */
+  --third: #0a7d68;           /* and a third: 4.9:1 on --bg */
   --faint: #e4e8f1;           /* shading behind charts */
   --grid: #8888904d;          /* see-through lines across charts */
   /* The parts of a packet (section 9). Always beside a label. */
@@ -35,6 +36,7 @@
     --link: #82b1f7;
     --ink: #5b95ee;
     --second: #f08a4b;
+    --third: #2fb894;
     --faint: #262a35;
     --grid: #a0a0aa4d;
     --part-label: #338ced;
@@ -109,6 +111,7 @@ canvas { width: 100%; display: block; touch-action: pan-y; }
 dt .key { margin-left: 0; }
 .key.accent { background: var(--accent); }
 .key.second { background: var(--second); }
+.key.third { background: var(--third); }
 .sizes { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 0.75rem; align-items: center; font-size: 0.85rem; color: var(--muted); }
 .sizes i { display: block; height: 1.1rem; min-width: 2px; border-radius: 0 4px 4px 0; }
 .size-raw { background: var(--muted); }

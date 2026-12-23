@@ -146,6 +146,22 @@ def shaker_can_be_heard(b):
 
 
 @check
+def holes_are_told_apart(b):
+    page = b.open(bypass_csp=True)
+    found = codec(page, """const o = { bitrate: 12000, trace: true }, full = c.squeeze(music, o), bare = c.squeeze(music, { ...o, empty: true });
+      const r = { plainGaps: 0, hitGaps: 0, beyond: 0 };
+      full.traces.forEach((t, k) => {
+        for (let b = 0; b < c.BANDS; b++) for (let i = m.bandFrom(b); i < m.bandFrom(b) + m.bandSize(b); i++) {
+          if (b >= t.bands && t.made[i]) r.beyond++;
+          if (!bare.traces[k].made[i] && t.made[i] && !t.filled[b]) r[t.short ? 'hitGaps' : 'plainGaps']++;
+        }
+      });
+      return r;""")
+    assert found["beyond"] == 0, "pitches shown above the highest band sent"
+    assert found["plainGaps"] == 0 and found["hitGaps"] > 0, found
+
+
+@check
 def stages_add_up(b):
     page = b.open(bypass_csp=True)
     bad = codec(page, """const r = c.squeeze(music, { bitrate: 32000, trace: true }), bad = [];
