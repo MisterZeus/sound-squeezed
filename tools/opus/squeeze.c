@@ -72,20 +72,22 @@ API(to_sound) void to_sound(void) {
   clt_mdct_backward(&m->mdct, work, sound, m->window, m->overlap, 0, 1, 0);
 }
 
-/* The little that Opus needs from a C library. */
-void *memcpy(void *a, const void *b, size_t n) { char *d = a; const char *s = b; while (n--) *d++ = *s++; return a; }
-void *memmove(void *a, const void *b, size_t n) {
+/* The little that Opus needs from a C library. PLAIN stops the compiler from
+   turning these loops back into calls to themselves. */
+#define PLAIN __attribute__((no_builtin))
+PLAIN void *memcpy(void *a, const void *b, size_t n) { char *d = a; const char *s = b; while (n--) *d++ = *s++; return a; }
+PLAIN void *memmove(void *a, const void *b, size_t n) {
   char *d = a; const char *s = b;
   if (d < s) while (n--) *d++ = *s++; else while (n--) d[n] = s[n];
   return a;
 }
-void *memset(void *a, int v, size_t n) { char *d = a; while (n--) *d++ = (char)v; return a; }
-int memcmp(const void *a, const void *b, size_t n) {
+PLAIN void *memset(void *a, int v, size_t n) { char *d = a; while (n--) *d++ = (char)v; return a; }
+PLAIN int memcmp(const void *a, const void *b, size_t n) {
   const unsigned char *x = a, *y = b;
   for (; n--; x++, y++) if (*x != *y) return *x - *y;
   return 0;
 }
-size_t strlen(const char *s) { size_t n = 0; while (s[n]) n++; return n; }
+PLAIN size_t strlen(const char *s) { size_t n = 0; while (s[n]) n++; return n; }
 _Noreturn void abort(void) { __builtin_trap(); }
 void *malloc(size_t n) { (void)n; abort(); }  /* never used: everything above is fixed in size */
 void *calloc(size_t a, size_t b) { (void)a; (void)b; abort(); }

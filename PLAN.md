@@ -81,8 +81,13 @@ conventions it follows.
 - **Section 6** leaves out spreading and band splitting, and says so.
 - **Section 9's colours** go by how far the decoder had read after each stage. A range
   coder has no exact borders, so each byte gets the colour of its main use.
-- **When Opus can't run.** Firefox has no WebAssembly when its JIT compiler is off, as
-  some security settings do. The page says so. Tapping Play early waits, then plays.
+- **Without WebAssembly.** NoScript and some security settings take it away, even where
+  scripts are allowed. Then `js/opus-plain.js` loads instead: the same build of Opus,
+  translated to plain JavaScript by Binaryen's `wasm2js`. Its packets are identical.
+  It's 173 KB as sent, and only loads when needed. On a desktop, 8 seconds of
+  sound takes about half a second to squeeze, against 0.06 with WebAssembly. With the
+  browser's JIT compiler off too, expect 5 seconds or more.
+- **Early taps.** Tapping Play before the sound is ready waits, then plays.
 - **Speed.** Sliders wait 90 ms for the reader to pause before squeezing again, and the
   last six results are kept. If a phone stutters, move the codec to a Web Worker.
 - **Security policy.** WebAssembly needs `'wasm-unsafe-eval'` in the page's CSP. It

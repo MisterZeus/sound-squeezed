@@ -180,7 +180,7 @@ def page_structure(b):
     for what, items in found.items():
         assert not items, f"{what}: {items}"
     preloads = page.eval_on_selector_all("link[rel=modulepreload]", "l => l.map(e => e.getAttribute('href')).sort()")
-    assert preloads == sorted(f"js/{p.name}" for p in (ROOT / "js").glob("*.js") if p.name != "csp-report.js"), preloads
+    assert preloads == sorted(f"js/{p.name}" for p in (ROOT / "js").glob("*.js") if p.name not in ("csp-report.js", "opus-plain.js")), preloads
 
 
 @check
@@ -227,15 +227,44 @@ def play_tapped_too_early(b):
 
 
 @check
-def failures_are_explained(b):
-    page = b.open()
+def works_without_webassembly(b):
+    script = """const r = c.squeeze(music, { bitrate: 32000, trace: true }), v = c.squeeze(music, { bitrate: 16000, mode: 'speech' });
+      return [c.plain, [...r.packets, ...v.packets].map(p => p.join()).join(), c.toPitches(music).slice(0, 9).map(p => p.join()).join()];"""
+    real = codec(b.open(bypass_csp=True), script)
+    page = b.open(bypass_csp=True)
     page.add_init_script("delete globalThis.WebAssembly")
     page.reload(wait_until="domcontentloaded")
-    page.eval_on_selector("#raw .stage", "e => e.scrollIntoView()")
-    page.wait_for_function("document.querySelector('#raw .note').textContent.includes('WebAssembly switched off')")
-    assert any("WebAssembly is off" in e for e in b.errors)
-    b.errors.clear()
+    plain = codec(page, script)
+    assert (real[0], plain[0]) == (False, True)
+    assert real[1] == plain[1], "the packets should be identical"
+    assert real[2] == plain[2], "the pitches should be identical"
 
+    page = b.open()  # and with the page's own security policy
+    page.add_init_script("delete globalThis.WebAssembly")
+    page.reload(wait_until="domcontentloaded")
+    for s in SECTIONS:
+        visit(page, s)
+    assert "slower copy" in page.text_content("#playground .note")
+    page.locator("#playground button:has-text('Play Sound')").click()
+    page.wait_for_selector("#playground button:has-text('Stop')", timeout=15000)
+
+
+@check
+def bitrate_slider_is_finer_low_down(b):
+    page = b.open()
+    visit(page, "raw")
+    slider = "#raw input[id^=ctl-bitrate-]"
+    read = lambda: int(page.text_content("#raw .control:has(input[id^=ctl-bitrate-]) output").split()[0])
+    top = int(page.get_attribute(slider, "max"))
+    seen = []
+    for i in range(top + 1):
+        page.eval_on_selector(slider, "(e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }", str(i))
+        seen.append(read())
+    assert seen[0] == 8 and seen[-1] == 128 and seen[:20] == list(range(8, 28)), seen
+
+
+@check
+def failures_are_explained(b):
     page = b.open()  # one bad download, then a second try
     page.context.route("**/opus.wasm", lambda route: route.fulfill(status=503))
     page.reload(wait_until="domcontentloaded")
@@ -251,9 +280,9 @@ def failures_are_explained(b):
 def fewer_bits_mean_more_holes(b):
     page = b.open()
     visit(page, "holes")
-    set_range(page, "holes", "bitrate", 12)
+    set_range(page, "holes", "bitrate", 0)  # its lowest
     few = first_number(out(page, "holes", "holes"))
-    set_range(page, "holes", "bitrate", 64)
+    set_range(page, "holes", "bitrate", 999)  # its highest
     assert first_number(out(page, "holes", "holes")) < few
 
 

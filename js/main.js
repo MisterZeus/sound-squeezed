@@ -10,8 +10,15 @@ import { LEAST, MOST, Playground, SIZES } from "./playground.js";
 import { RangeDemo } from "./range-demo.js";
 import { BandSection, HoleSection, PitchSection, PulseSection, RawSection, ShareSection, SliceSection } from "./sections.js";
 
-const bitrate = (min, max) => ({ kind: "range", key: "bitrate", label: "Bitrate", min, max,
-  format: v => `${v} <abbr title="Kilobits a second: thousands of bits for each second of sound">kb/s</abbr>` });
+// Small steps at low bitrates, where the ear can tell, and bigger ones higher up.
+const bitrate = (min, max) => {
+  const values = [];
+  for (let v = min; v <= max; v += v < 32 ? 1 : v < 64 ? 2 : v < 128 ? 4 : 8) values.push(v);
+  const nearest = v => values.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(values[best] - v) ? i : best), 0);
+  return { kind: "range", key: "bitrate", label: "Bitrate", min: 0, max: values.length - 1,
+    toSlider: nearest, fromSlider: i => values[i],
+  format: v => `${v} <abbr title="Kilobits a second: thousands of bits for each second of sound">kb/s</abbr>` };
+};
 const start = { sound: "music", at: 0.2829, volume: 0.5 };
 const COMPARE = { original: "Original", opus: "Opus" };
 
