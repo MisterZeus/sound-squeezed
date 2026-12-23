@@ -3,8 +3,8 @@
 A scrollable, interactive web page that follows one sound through the Opus codec,
 from the raw wave to a packet of bytes, and explains each step in plain English.
 
-> Status: live, 2026-12-23. Sections 1 to 11 and the playground are built, and 1 to 9 have been
-> tried in Firefox on a real phone. The speech path is next.
+> Status: live, 2026-12-23. Sections 1 to 14 and the playground are built, and 1 to 11 have been
+> tried in Firefox on a real phone. Stereo is next.
 
 Planned address: <https://greeky.org/sound-squeezed/>. Sibling to
 [Colour Dots](https://github.com/MisterZeus/colour-dots) and
@@ -55,13 +55,13 @@ conventions it follows.
 9. **The packet.** Every byte of a real packet, coloured by its use.
 10. **Lost packets.** Drop some, and hear Opus cover the gaps.
 11. **Smeared hits.** Why sudden sounds need short pieces, with slow motion.
+12. **Two codecs in one.** The speech path, the music path, and both at once (hybrid).
+13. **Guess the next sample.** Send only the mistakes. How far to look back is a slider.
+14. **Voices repeat.** Reuse the last cycle of the voice, inside the real decoder.
 - **Playground.** Every setting, both paths, links, `.opus` downloads.
 
 ### To come
 
-- **Two codecs in one.** Speech, music, and both at once (hybrid).
-- **Speech: guess the next sample.** Send only the mistakes.
-- **Speech: voices repeat.** Reuse the last cycle of the voice.
 - **Stereo.** What the two sides share, and what differs.
 - Perhaps: a blind test like Helpful Noise's, to find the bitrate where you can't tell.
 
@@ -96,6 +96,14 @@ conventions it follows.
 - **Section 11's switch** (`nocut`) turns off the encoder's short blocks and its per-band
   time-against-pitch trade, for "Never cut". Ten to five milliseconds before a tap, that leaves about
   -30 dB of noise, against about -88 dB with cutting on.
+- **"Speech path" means SILK alone.** Asked for speech, the encoder still switches to hybrid unless the
+  highest pitch is held to 8,000 Hz. Until 2026-12-23 the playground's Speech setting did that at
+  16 kb/s and up.
+- **Section 12's comparison** is the plain wave error on the voice, checked by
+  `paths_differ_as_the_text_says`. It isn't a listening test, and the text says so.
+- **Section 13** is a simplified copy (`speech-model.js`): it guesses from the original samples.
+- **Section 14** is the real decoder. `Speech` in `trace.h` holds the finished voice and what was left
+  after each guess, at 16,000 samples a second or fewer. They're turned up by one shared amount.
 - **The taps** all land 17 to 19 ms into a slice. At first they were spread about, and those near the
   start of a slice had puffs that showed on the chart but couldn't be heard.
 - **Section 4** rounds the average level of each band's pitches, so all bands share the
@@ -136,9 +144,9 @@ century may justly be considered as the invention of the art of printing."
 | 2 | Sections 1 to 9 | Done |
 | 3 | Playground | Done |
 | 4 | Listen to every section on a phone, adjust, **publish** | Sections 1 to 9 done |
-| 5 | Speech path and hybrid | Next |
+| 5 | Speech path and hybrid (sections 12 to 14) | Done |
 | 6 | Lost packets and smeared hits | Done |
-| 7 | Stereo | |
+| 7 | Stereo | Next |
 | 8 | Entry on greeky.org, final copy edit | |
 
 ## 8. To check by ear
@@ -153,3 +161,6 @@ These are written from how Opus works and what was measured, but nobody has list
   measured by `shaker_can_be_heard`.)
 - Section 10: covered gaps are much less noticeable than silent ones, for one packet at a time.
 - Section 11: the puff before each tap can be heard with "Never cut", most easily in slow motion.
+- Section 12: on the voice at 12 kb/s, speech sounds clearer than music. At 32, music is better.
+- Section 13: some words can be made out in the mistakes alone.
+- Section 14: "After both" is quieter and less buzzy than "After one guess".

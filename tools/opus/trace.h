@@ -24,6 +24,21 @@ typedef struct {
   float made[MOST];       /* the shape as decoded, holes filled */
 } Trace;
 extern Trace trace;
+
+/* What the speech decoder (SILK) did with its last 20 ms. It works at a lower
+   rate of its own, so these are up to 320 samples. */
+enum { PARTS = 4, SPEECH = 320 };
+typedef struct {
+  int rate, n;            /* samples a second, and here. 0 if SILK wasn't used */
+  int kind;               /* 0 quiet, 1 no steady pitch, 2 a steady pitch */
+  int order;              /* samples looked back at for the first guess */
+  int parts, lag[PARTS];  /* how far back the voice repeats, in each quarter */
+  int settings, mistakes; /* bits spent on each, in eighths */
+  float said[SPEECH];     /* the finished speech */
+  float first[SPEECH];    /* what the first guess (nearby samples) got wrong */
+  float second[SPEECH];   /* what was still wrong after the second (a cycle ago) */
+} Speech;
+extern Speech speech;
 extern int nofill;
 extern int nocut;  /* and this makes the encoder never cut a slice into short pieces, for the section on hits */
 #endif

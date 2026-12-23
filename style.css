@@ -111,6 +111,7 @@ canvas { width: 100%; display: block; touch-action: pan-y; }
 dt .key { margin-left: 0; }
 .key.accent { background: var(--accent); }
 .key.second { background: var(--second); }
+.key.ink { background: var(--fg); }
 .key.grey { background: var(--muted); }
 .key.third { background: var(--third); }
 .sizes { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 0.75rem; align-items: center; font-size: 0.85rem; color: var(--muted); }
@@ -121,7 +122,7 @@ dt .key { margin-left: 0; }
 /* --- controls --- */
 .versions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .versions button {
-  flex: 1 1 5.5rem; padding: 0.55rem 0.4rem; font: inherit; font-size: 0.9rem; color: var(--fg);
+  flex: 1 1 4.2rem; padding: 0.55rem 0.4rem; font: inherit; font-size: 0.9rem; color: var(--fg);
   background: none; border: 1px solid var(--control-border); border-radius: 8px; cursor: pointer;
 }
 .versions button[aria-pressed="true"] { background: var(--link); border-color: var(--link); color: var(--bg); font-weight: 600; }

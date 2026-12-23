@@ -42,6 +42,8 @@
   <link rel="modulepreload" href="js/sections.js">
   <link rel="modulepreload" href="js/sound-demo.js">
   <link rel="modulepreload" href="js/sounds.js">
+  <link rel="modulepreload" href="js/speech-model.js">
+  <link rel="modulepreload" href="js/speech-sections.js">
   <script data-goatcounter="https://greeky.goatcounter.com/count" async
     src="https://gc.zgo.at/count.v5.js"
     integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"
@@ -76,6 +78,9 @@
           <li><a href="#packet">The packet</a></li>
           <li><a href="#lost">Lost packets</a></li>
           <li><a href="#smear">Smeared hits</a></li>
+          <li><a href="#paths">Two codecs in one</a></li>
+          <li><a href="#guess">Guess the next sample</a></li>
+          <li><a href="#repeat">Voices repeat</a></li>
         </ol>
         <p><a href="#playground">Playground</a></p>
       </nav>
@@ -114,7 +119,7 @@
     <section class="demo" id="pitches" data-section="pitches">
       <div class="text">
         <h2>3. Sound into pitches</h2>
-          <p>Opus has two ways to squeeze a slice: one built for speech, and one for music and everything else. This page takes the music path.</p>
+          <p>Opus has two ways to squeeze a slice: one built for speech, and one for music and everything else. We'll take the music path first. The speech path starts in <a href="#paths">section 12</a>.</p>
           <p>Its first step throws nothing away. It turns 960 samples into the strengths of 960 <strong>pitches</strong>, from the lowest to the highest. Same amount of information, but now it's lopsided: a few pitches do nearly all the work.</p>
           <p>That's what makes squeezing possible. <em>Keep pitches</em> keeps only the biggest 5% of them. <em>Keep samples</em> keeps the biggest 5% of the raw samples instead. Listen to both.</p>
           <p class="hint">Move <em>Numbers kept</em> down to 1%. The pitches still carry the tune. The samples are only crackle.</p>
@@ -259,6 +264,58 @@
       </div>
     </section>
 
+    <section class="demo" id="paths" data-section="paths">
+      <div class="text">
+        <h2>12. Two codecs in one</h2>
+          <p>So far we've followed the music path. But Opus is really two codecs that share a packet. The other one, the <strong>speech path</strong>, was made for voices, and works in a completely different way. The next two sections show how.</p>
+          <p>The speech path only handles pitches up to 8,000 Hz. That's where most of the sense of speech is, but not the crispness of an “s”. So Opus can also run <strong>both</strong> at once: the speech path for the low part, and the music path for everything above it.</p>
+          <p>Which is better? It depends on the bitrate. On this voice at 12 kb/s, the speech path follows the original more closely. Above about 20 kb/s it hardly improves, however many bits it gets, while the music path keeps getting closer.</p>
+          <p class="hint">Switch between the paths at 12 kb/s, then at 32. Then change <em>Sound</em> to the music and do the same. The shaker is a good thing to listen for, because the speech path cuts off the top of it.</p>
+          <p class="hint"><em>Opus would choose</em> shows what the encoder picks for itself. It listens for whether the sound is more like speech or music, and it can change its mind partway through.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>The speech path is called SILK, and the music path CELT. SILK began at Skype and CELT at Xiph.Org. Using both is called hybrid mode (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-2">section 2</a>). All three have their own values in a packet's first byte (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-3.1">section 3.1</a>).</p>
+          <p>In hybrid mode the two share one range coder. SILK writes first, then CELT fills in the bands from 8,000 Hz up.</p>
+          <p>The comparison comes from measuring how far each version's wave was from the original. That isn't the same as what you hear, so trust your ears over it. Hybrid also comes out a bit over the bitrate asked for.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="guess" data-section="guess">
+      <div class="text">
+        <h2>13. Guess the next sample</h2>
+          <p>A voice doesn't jump about at random. Your mouth and throat shape the sound, and they move slowly compared with the wave. So if you know the last few samples, you can make a good guess at the next one.</p>
+          <p>The speech path is built on that. The decoder guesses each sample from the ones just before it, and the packet only has to hold the <strong>mistakes</strong>. They're far smaller than the sound itself, so they need far fewer bits.</p>
+          <p>The encoder works out the best way of guessing for each slice, and sends that too. It's a short list of numbers, saying how much weight to give each earlier sample.</p>
+          <p class="hint">Play <em>Mistakes</em>. They've been turned up, because by themselves they're very quiet. It's a buzzy, papery version of the voice, and you may still catch the words.</p>
+          <p class="hint">Set <em>Looks back at</em> to 0, then 1, then 2. Most of the gain comes from the first few samples. Real Opus stops at 16, which is one thousandth of a second.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>This is linear prediction, or LPC. Opus looks back at 16 samples when the speech path runs at 16,000 samples a second, and 10 at lower rates (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.2.7.5">section 4.2.7.5</a>). The mistakes are called the residual, and adding them back to the guesses is LPC synthesis (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.2.7.9.2">section 4.2.7.9.2</a>).</p>
+          <p>This demo is a simplified copy, so that you can change how far it looks back. It guesses from the original samples. The real decoder can only guess from what it has already decoded. The next section uses the real thing.</p>
+          <p>“Bits saved” is a rule of thumb: each time the mistakes halve in height, you save about one bit a sample.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="repeat" data-section="repeat">
+      <div class="text">
+        <h2>14. Voices repeat</h2>
+          <p>Hum a note, and your vocal cords open and close a hundred or more times a second. Each time, they make nearly the same little wave. The stripes on the chart show it: each one is a single cycle.</p>
+          <p>The first guess only looks back a thousandth of a second, so it can't see the previous cycle. Once in every cycle it gets a surprise, which shows up as a spike in what's left.</p>
+          <p>So the speech path guesses twice. The second guess looks back <strong>one whole cycle</strong> and expects the same spike again. The packet says how long the cycle is, and how closely to copy it. What's still wrong after that is what gets sent.</p>
+          <p class="hint">Compare <em>After one guess</em> with <em>After both</em>. Both are turned up by the same amount, so the second really is quieter. It has lost much of its buzz.</p>
+          <p class="hint">Press <em>Play Sound</em> and watch the stripes. They narrow as the voice rises, and vanish on sounds like “s”, which have no cycle to copy. The box calls those slices <em>hissy</em>.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>This is long-term prediction, or LTP (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.2.7.6">section 4.2.7.6</a>). The cycle's length is the pitch lag, sent for each quarter of a slice. Five weights spread the copy over neighbouring samples.</p>
+          <p>Everything here comes from the real decoder, at the loudness it has in the finished sound. For this voice at 20 kb/s, about 2.7% of the sound's power is left after the first guess, and 0.6% after the second.</p>
+          <p>What's sent at the end is a string of small whole numbers, called the excitation (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.2.7.8">section 4.2.7.8</a>). Opus also hides its rounding under the loudest pitches of the voice, which this page doesn't show.</p>
+          <p>The voice you hear stops at 8,000 Hz, or 4,000 Hz at the lowest bitrates, because that's all the speech path carries.</p>
+        </details>
+      </div>
+    </section>
+
     <section class="demo" id="playground" data-section="playground">
       <div class="text">
         <h2 id="playground-heading" tabindex="-1">Playground</h2>
@@ -286,7 +343,7 @@
       </div>
     </section>
 
-    <p class="next">That's the music path, from start to finish. Still to come: the speech path, and stereo. Until then, try <a href="https://greeky.org/helpful-noise/">Helpful Noise</a> or <a href="https://greeky.org/colour-dots/">Colour Dots</a>.</p>
+    <p class="next">That's Opus, from raw sound to packets and back. Still to come: stereo. Until then, try <a href="https://greeky.org/helpful-noise/">Helpful Noise</a> or <a href="https://greeky.org/colour-dots/">Colour Dots</a>.</p>
   </main>
 
   <footer class="site-footer">
