@@ -89,9 +89,9 @@ const SECTIONS = {
   holes: {
     type: HoleSection,
     versions: { original: "Original", empty: "Holes left", filled: "Holes filled" },
-    charts: [{ name: "holes", side: `Loudness, in ${dB}. Same scale as section 3`, label: "The pitches Opus rebuilt, with the filled ones in a second colour", caption: `<span class="key accent"></span>Sent <span class="key second"></span>Filled in` }],
+    charts: [{ name: "holes", side: `Loudness, in ${dB}. Same scale as section 3`, label: "The pitches Opus rebuilt, with the filled ones in a second colour", caption: `<span class="key accent"></span>Sent <span class="key second"></span>Copied <span class="key third"></span>Noise after a hit` }],
     controls: [bitrate(12, 64)],
-    readout: [["bits", "Bits in this slice"], ["empty", "Bands with no shape sent"], ["holes", "Pitches filled in"], ["cost", "Bits spent on filling"]],
+    readout: [["pieces", "This slice is"], ["bits", "Bits in this slice"], ["empty", "Bands with no shape sent"], ["holes", "Filled by copying"], ["gaps", "Filled with noise"], ["cost", "Bits spent on filling"]],
     state: { ...start, method: "filled", bitrate: 12 },
   },
   range: { type: RangeDemo, state: { same: 0.8 } },

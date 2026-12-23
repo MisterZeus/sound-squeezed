@@ -327,15 +327,26 @@ export class HoleSection extends SoundDemo {
     const { method } = this.state, [ctx, w, h] = prepare(this.chart("holes"));
     loudnessAxis(ctx, c, w, h);
     bandAxis(ctx, c, w, h);
-    const values = method === "original" ? t.shape : method === "empty" ? e.made : t.made;
-    const loud = method === "original" ? t.loud : t.final;
-    bars(ctx, w, h, values, (v, i, b) => decibels(v) + 6.02 * loud[b] - codecExtra(i, t.n),
-      i => (method === "filled" && !e.made[i] ? c.second : method === "original" ? c.muted : c.accent));
-    let holes = 0;
-    for (let b = 0; b < BANDS; b++) holes += t.filled[b];
+    const shown = method === "empty" ? e.made : t.made;
+    if (method === "original") {
+      const slices = pitchesOf(this.settled.sound);
+      bars(ctx, w, h, slices[slotAt(this.moment(versions.original.length), slices)], decibels, () => c.muted);
+    } else {
+      bars(ctx, w, h, shown, (v, i, b) => decibels(v) + 6.02 * t.final[b] - codecExtra(i, t.n),
+        (i, b) => (e.made[i] ? c.accent : t.filled[b] ? c.second : c.third));
+    }
+    // Holes are what the emptied decoder left at zero. In a band with pulses, that
+    // only happens when a hit has cut the slice into short pieces.
+    let borrowed = 0, gaps = 0;
+    eachPitch(t.n, w, (x, step, i, b) => {
+      if (e.made[i] || !t.made[i]) return;
+      if (t.filled[b]) borrowed++; else gaps++;
+    });
+    this.out("pieces", t.short ? `${t.short} short pieces` : "one piece");
     this.out("bits", number(filled.packets[k].length * 8));
     this.out("empty", `${[...t.pulses].filter(v => !v).length} of ${BANDS}`);
-    this.out("holes", `${number(holes)} of ${t.n}`);
-    this.out("cost", "none");
+    this.out("holes", `${number(borrowed)} of ${t.n}`);
+    this.out("gaps", `${number(gaps)} of ${t.n}`);
+    this.out("cost", t.total[10] > t.total[9] ? "1, to switch the noise on or off" : "none");
   }
 }
