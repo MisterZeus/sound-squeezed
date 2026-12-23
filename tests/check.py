@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""Checks the page in a real browser. See README.md for how to run it.
+
+    python3 tests/check.py             every check
+    python3 tests/check.py links holes only checks with these words in their name
+
+Any error in the console fails the check that caused it. Other sites are
+blocked, so running this never adds to the visitor count.
+"""
+
+import functools
+import http.server
+import math
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import traceback
+import wave
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+SECTIONS = ("raw", "slices", "pitches", "bands", "sharing", "pulses", "holes", "range", "packet", "playground")
+CHECKS = []
+
+
+def check(f):
+    CHECKS.append(f)
+    return f
+
+
+class Browser:
+    def __init__(self, chrome, base):
+        self.chrome, self.base, self.errors, self.contexts = chrome, base, [], []
+
+    def open(self, where="", width=390, **options):
+        context = self.chrome.new_context(viewport={"width": width, "height": 800}, device_scale_factor=2, **options)
+        context.route(lambda url: not url.startswith((self.base, "data:", "blob:")), lambda route: route.abort())
+        self.contexts.append(context)
+        page = context.new_page()
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.on("console", self.heard)
+        page.goto(self.base + where, wait_until="domcontentloaded")
+        page.wait_for_timeout(600)
+        return page
+
+    def heard(self, message):
+        address = message.location.get("url", "")
+        ours = not address.startswith("http") or address.startswith(self.base)
+        if message.type in ("error", "warning") and ours:
+            self.errors.append(message.text)
+
+
+# --- helpers -------------------------------------------------------------------
+
+def visit(page, section):
+    page.eval_on_selector(f"#{section} .stage", "e => e.scrollIntoView()")
+    page.wait_for_function("""s => { const d = [...document.querySelectorAll(`#${s} dd`)];
+      return d.length && d.every(e => e.textContent); }""", arg=section, timeout=20000)
+    page.wait_for_timeout(150)
+
+
+def set_range(page, section, key, value):
+    page.eval_on_selector(f"#{section} input[id^=ctl-{key}-]",
+                          "(e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }", str(value))
+    page.wait_for_timeout(900)
+
+
+def out(page, section, name):
+    return page.text_content(f"#{section} [data-out={name}]")
+
+
+def first_number(text):
+    return float("".join(c for c in text.split()[0] if c.isdigit() or c == "."))
+
+
+def drawn(page, selector):
+    return page.eval_on_selector(selector, "c => c.toDataURL()")
+
+
+def codec(page, script):
+    """Run a script with the page's own codec, `c`, and its music, `music`."""
+    return page.evaluate("""async script => {
+      const c = await import('./js/codec.js'), s = await import('./js/sounds.js'), m = await import('./js/model.js');
+      await c.load();
+      const music = await s.getSound('music');
+      const snr = (a, b) => { let x = 0, y = 0; for (let i = 0; i < a.length; i++) { x += a[i] ** 2; y += (a[i] - b[i]) ** 2; } return 10 * Math.log10(x / y); };
+      return new (async () => {}).constructor('c', 's', 'm', 'music', 'snr', script)(c, s, m, music, snr);
+    }""", script)
+
+
+# --- the codec -------------------------------------------------------------------
+
+@check
+def codec_bitrate_and_quality(b):
+    page = b.open(bypass_csp=True)
+    found = codec(page, """return [16, 32, 64, 128].map(k => {
+      const r = c.squeeze(music, { bitrate: k * 1000 });
+      return [k, r.packets.reduce((a, p) => a + p.length, 0) * 8 / 8000, snr(music, r.samples)]; });""")
+    for wanted, got, _ in found:
+        assert abs(got / wanted - 1) < 0.08, f"asked for {wanted} kb/s, got {got:.1f}"
+    quality = [q for *_, q in found]
+    assert quality == sorted(quality) and quality[-1] > 15, f"quality by bitrate: {quality}"
+
+
+@check
+def transform_there_and_back(b):
+    page = b.open(bypass_csp=True)
+    got = codec(page, "return snr(music, c.toSound(c.toPitches(music), music.length));")
+    assert got > 90, f"only {got:.0f} dB"
+
+
+@check
+def holes_change_sound_not_packets(b):
+    page = b.open(bypass_csp=True)
+    same, differ = codec(page, """const o = { bitrate: 16000, trace: true };
+      const a = c.squeeze(music, o), e = c.squeeze(music, { ...o, empty: true });
+      return [a.packets.every((p, i) => p.join() === e.packets[i].join()), snr(a.samples, e.samples)];""")
+    assert same, "the packets should be identical"
+    assert differ < 40, "the sounds should differ"
+
+
+@check
+def stages_add_up(b):
+    page = b.open(bypass_csp=True)
+    bad = codec(page, """const r = c.squeeze(music, { bitrate: 32000, trace: true }), bad = [];
+      r.traces.forEach((t, k) => {
+        for (let i = 1; i < c.STAGES; i++) if (t.total[i] < t.total[i - 1]) bad.push(`slice ${k} goes backwards at stage ${i}`);
+        if (t.total[c.STAGES - 1] > (r.packets[k].length - 1) * 64) bad.push(`slice ${k} reads past its end`);
+        const shape = t.bits.reduce((a, v) => a + v, 0);
+        if (Math.abs(shape - (t.total[9] - t.total[8])) > 0) bad.push(`slice ${k}: shapes ${shape}`);
+      });
+      return bad;""")
+    assert not bad, bad[:3]
+
+
+@check
+def pulse_counting(b):
+    page = b.open(bypass_csp=True)
+    got = codec(page, """const n = [m.waysToPlace(2, 1), m.waysToPlace(3, 2), m.waysToPlace(8, 3)];
+      const p = m.pulsesFor(Float32Array.of(0.9, -0.1, 0.4, 0.05, -0.6), 7);
+      return [n, p.reduce((a, v) => a + Math.abs(v), 0)];""")
+    assert got == [[4, 18, 688], 7], got
+
+
+# --- the page --------------------------------------------------------------------
+
+@check
+def page_fits_every_width(b):
+    for width in (320, 390, 768, 1200):
+        for scheme in ("light", "dark"):
+            page = b.open(width=width, color_scheme=scheme)
+            for s in SECTIONS:
+                visit(page, s)
+            page.eval_on_selector_all("details", "l => l.forEach(d => d.open = true)")
+            got = page.evaluate("document.documentElement.scrollWidth")
+            assert got == width, f"{got} px wide at {width}, {scheme}"
+            page.close()
+
+
+@check
+def page_structure(b):
+    page = b.open()
+    for s in SECTIONS:
+        visit(page, s)
+    found = page.evaluate("""() => {
+      const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
+      return {
+        'repeated ids': ids.filter((x, i) => ids.indexOf(x) !== i),
+        'links to nowhere': [...document.querySelectorAll('a[href^="#"]')].map(a => a.getAttribute('href')).filter(h => !document.getElementById(h.slice(1))),
+        'controls with no name': [...document.querySelectorAll('button, input:not([type=file]), select, a')]
+          .filter(e => e.offsetParent && !(e.textContent.trim() || e.ariaLabel || e.labels?.length)).map(e => e.outerHTML),
+        'odd values': [...document.querySelectorAll('dd, output')].map(e => e.textContent).filter(t => /NaN|undefined|Infinity/.test(t)),
+      };
+    }""")
+    for what, items in found.items():
+        assert not items, f"{what}: {items}"
+    preloads = page.eval_on_selector_all("link[rel=modulepreload]", "l => l.map(e => e.getAttribute('href')).sort()")
+    assert preloads == sorted(f"js/{p.name}" for p in (ROOT / "js").glob("*.js") if p.name != "csp-report.js"), preloads
+
+
+@check
+def every_version_draws_and_plays(b):
+    page = b.open()
+    for s in SECTIONS:
+        visit(page, s)
+        if s in ("range", "packet"):
+            continue
+        pictures = set()
+        for button in page.locator(f"#{s} .versions button").all():
+            button.click()
+            page.wait_for_timeout(250)
+            pictures.add(drawn(page, f"#{s} canvas >> nth=-1") + drawn(page, f"#{s} canvas >> nth=0"))
+        assert len(pictures) >= 2 or s in ("slices", "sharing"), f"{s}: its versions look the same"
+        page.locator(f"#{s} button:has-text('Play Sound')").click()
+        page.wait_for_timeout(700)
+        moment = page.input_value(f"#{s} input[id^=ctl-at-]")
+        page.wait_for_timeout(500)
+        assert moment != page.input_value(f"#{s} input[id^=ctl-at-]"), f"{s}: not playing"
+        page.locator(f"#{s} button:has-text('Stop')").click()
+
+
+@check
+def voice_loads_everywhere(b):
+    page = b.open()
+    for s in SECTIONS:
+        if s == "range":
+            continue
+        visit(page, s)
+        page.select_option(f"#{s} select[id^=ctl-sound-]", "voice")
+        page.wait_for_timeout(1200)
+        assert "wrong" not in (page.text_content(f"#{s} .note") or ""), f"{s}: {page.text_content(f'#{s} .note')}"
+
+
+@check
+def fewer_bits_mean_more_holes(b):
+    page = b.open()
+    visit(page, "holes")
+    set_range(page, "holes", "bitrate", 12)
+    few = first_number(out(page, "holes", "holes"))
+    set_range(page, "holes", "bitrate", 64)
+    assert first_number(out(page, "holes", "holes")) < few
+
+
+@check
+def range_coder_numbers(b):
+    page = b.open()
+    visit(page, "range")
+    for _ in range(3):
+        page.locator("#range button:has-text('Undo')").click()
+    for name in ("Same", "Louder"):
+        page.locator(f"#range .versions button:has-text('{name}')").click()
+    page.wait_for_timeout(200)
+    want = -math.log2(0.8) - math.log2(0.1)
+    assert out(page, "range", "bits") == f"{want:.1f} bits", out(page, "range", "bits")
+    digits = out(page, "range", "number")[2:]
+    value = int(digits, 2) / 2 ** len(digits)
+    assert 0.64 <= value < 0.72, f"{value} is outside the last part"
+
+
+@check
+def packet_parts_add_up(b):
+    page = b.open()
+    visit(page, "packet")
+    size = first_number(out(page, "packet", "whole"))
+    assert page.locator("#packet .bytes i").count() == size
+    parts = sum(first_number(out(page, "packet", p)) for p in ("label", "switches", "loud", "plan", "shape"))
+    assert size * 8 - 12 <= parts <= size * 8 + 3, f"{parts} of {size * 8} bits"
+
+
+@check
+def playground_links(b):
+    page = b.open("#playground?s=voice&v=lost&b=10&f=1920&m=speech&c=1")
+    visit(page, "playground")
+    page.wait_for_timeout(1500)
+    assert out(page, "playground", "path") == "speech (SILK)", out(page, "playground", "path")
+    page.evaluate("location.hash = '#playground?s=__proto__&v=constructor&b=1e9&f=7&m=toString&c=zz'")
+    page.wait_for_timeout(1500)
+    assert page.input_value("#playground select[id^=ctl-sound-]") == "music"
+    assert out(page, "playground", "path") != "–"
+
+
+@check
+def own_sound_and_download(b):
+    page = b.open()
+    visit(page, "playground")
+    folder = Path(tempfile.mkdtemp())
+    with wave.open(str(folder / "tone.wav"), "w") as w:
+        w.setparams((1, 2, 44100, 0, "NONE", ""))
+        w.writeframes(b"".join(struct.pack("<h", int(9000 * math.sin(i * 0.06))) for i in range(88200)))
+    page.set_input_files("#playground input[type=file]", str(folder / "tone.wav"))
+    page.wait_for_timeout(1500)
+    assert page.input_value("#playground select[id^=ctl-sound-]") == "own"
+    with page.expect_download() as d:
+        page.locator("#playground button:has-text('Download')").click()
+    d.value.save_as(folder / "out.opus")
+    if shutil.which("ffmpeg"):
+        done = subprocess.run(["ffmpeg", "-v", "warning", "-xerror", "-i", str(folder / "out.opus"), "-f", "s16le", "-"], capture_output=True)
+        assert not done.returncode and not done.stderr, done.stderr.decode()
+        seconds = len(done.stdout) / 2 / 48000
+        assert abs(seconds - 2) < 0.01, f"{seconds} seconds long"
+
+
+def main():
+    words = sys.argv[1:]
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT)
+    handler.log_message = lambda *a: None
+    http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base, failed = f"http://127.0.0.1:{server.server_port}/", 0
+    with sync_playwright() as p:
+        chrome = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
+        for f in CHECKS:
+            if words and not any(w in f.__name__ for w in words):
+                continue
+            b = Browser(chrome, base)
+            try:
+                f(b)
+                assert not b.errors, f"errors in the console: {b.errors[:3]}"
+                print(f"ok    {f.__name__}")
+            except Exception as e:
+                failed += 1
+                print(f"FAIL  {f.__name__}: {e if isinstance(e, AssertionError) else traceback.format_exc()}")
+            for c in b.contexts:
+                c.close()
+        chrome.close()
+    print(f"{failed} failed" if failed else "All passed")
+    sys.exit(bool(failed))
+
+
+if __name__ == "__main__":
+    main()

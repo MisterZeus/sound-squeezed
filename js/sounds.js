@@ -1,0 +1,104 @@
+// The sounds to try things on: music made here in code, a public-domain voice,
+// and the reader's own. One channel, 48,000 samples a second, from -1 to 1.
+
+import { RATE } from "./codec.js";
+
+export const SECONDS = 8;
+const LENGTH = RATE * SECONDS;
+
+/** Random numbers that come out the same every time (mulberry32). */
+export function random(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Scale so the loudest moment is at 0.7. */
+export function level(samples) {
+  let peak = 0;
+  for (const v of samples) peak = Math.max(peak, Math.abs(v));
+  return peak > 0 ? samples.map(v => (v * 0.7) / peak) : samples;
+}
+
+/** Four bars of made-up music: plucked notes, a bass, a drum and a shaker. */
+function music() {
+  const out = new Float32Array(LENGTH), next = random(5);
+  const add = (at, seconds, f) => {
+    const start = Math.round(at * RATE), n = Math.round(seconds * RATE);
+    for (let i = 0; i < n; i++) out[(start + i) % LENGTH] += f(i / RATE) * Math.min(1, (n - i) / 400);
+  };
+  const pluck = (step, at, loud, life, harmonics) => {
+    const f = 220 * 2 ** (step / 12), start = Math.round(at * RATE);
+    for (let h = 1; h <= harmonics && f * h < 16000; h++) {
+      // A dying note is a point going round a shrinking circle: turn and shrink
+      // it a little per sample. Higher harmonics die away sooner.
+      const shrink = Math.exp(-h / (life * RATE)), turn = (2 * Math.PI * f * h) / RATE;
+      const c = Math.cos(turn) * shrink, s = Math.sin(turn) * shrink;
+      let x = loud / h ** 1.3, y = 0;
+      const end = Math.min(3, (8 * life) / h) * RATE, attack = 0.002 * RATE;
+      for (let i = 0, j = start; i < end; i++, j++) {
+        if (j >= LENGTH) j -= LENGTH;  // tails run on into the loop's start
+        out[j] += y * Math.min(1, i / attack, (end - i) / 400);
+        const turned = x * c - y * s;
+        y = x * s + y * c;
+        x = turned;
+      }
+    }
+  };
+  const chords = [[0, 3, 7, 12], [-4, 0, 3, 8], [3, 7, 10, 15], [-2, 2, 5, 10]];
+  const order = [0, 2, 3, 1, 2, 3, 1, 2];
+  chords.forEach((chord, bar) => {
+    order.forEach((n, i) => pluck(chord[n] + (i > 4 ? 12 : 0), bar * 2 + i * 0.25, i % 4 ? 0.3 : 0.42, 0.4, 14));
+    pluck(chord[0] - 24, bar * 2, 0.6, 0.8, 6);
+    pluck(chord[0] - 24, bar * 2 + 1.25, 0.45, 0.6, 6);
+    for (let beat = 0; beat < 4; beat += 2) {  // a soft drum, falling in pitch
+      add(bar * 2 + beat / 2, 0.25, t => 0.75 * Math.exp(-t / 0.06) * Math.sin(2 * Math.PI * (48 * t + 5 * (1 - Math.exp(-t / 0.03)))));
+    }
+    for (let i = 0; i < 8; i++) {  // a shaker: noise with its low pitches taken out
+      let a = 0, b = 0;
+      const loud = i % 2 ? 0.1 : 0.05;
+      add(bar * 2 + i * 0.25, 0.09, t => {
+        const v = next() * 2 - 1, high = v - 2 * a + b;
+        b = a;
+        a = v;
+        return loud * high * Math.exp(-t / 0.022);
+      });
+    }
+  });
+  return level(out);
+}
+
+const made = {};
+export const SOUNDS = {
+  music: { label: "Music, made in code", make: async () => music() },
+  voice: {
+    label: "A voice",
+    make: async () => {
+      const { decodeFile } = await import("./player.js");
+      const file = await fetch("sounds/voice.flac");
+      if (!file.ok) throw new Error(`voice.flac: ${file.status}`);
+      const samples = await decodeFile(await file.arrayBuffer());
+      return level(samples.slice(0, LENGTH));
+    },
+  },
+};
+
+// The reader's own sound, shared by the sections that take one, until the page closes.
+export const own = { count: 0, listeners: [] };
+export function setOwnSound(samples) {
+  made.own = samples;
+  own.count++;
+  own.listeners.forEach(f => f());
+}
+
+/** Make or fetch a sound. Once done, `soundNow` has it at once. */
+export async function getSound(name) {
+  return (made[name] ??= await SOUNDS[name].make());
+}
+export const soundNow = name => made[name];
+
+/** A name for a sound's exact contents, for remembering results made from it. */
+export const soundKey = name => (name === "own" ? `own${own.count}` : name);

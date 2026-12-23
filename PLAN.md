@@ -1,0 +1,117 @@
+# Sound, Squeezed: Project Plan
+
+A scrollable, interactive web page that follows one sound through the Opus codec,
+from the raw wave to a packet of bytes, and explains each step in plain English.
+
+> Status: prototype, 2026-12-23. Milestones 1 to 3 are built. Not yet tried on a
+> real phone or in Firefox.
+
+Planned address: <https://greeky.org/sound-squeezed/>. Sibling to
+[Colour Dots](https://github.com/MisterZeus/colour-dots) and
+[Helpful Noise](https://github.com/MisterZeus/helpful-noise), whose style and
+conventions it follows.
+
+## 1. Goals
+
+- **Follow one sound.** Each section takes over where the last one stopped.
+- **The real thing.** Genuine Opus, with its own numbers on show.
+- **Hear every step.** Nearly every section can be played, with and without its step.
+- **Plain English first.** A bit more technical than its siblings, but the real terms,
+  figures and links to the standard stay in a fold-out, "The technical bit".
+- **No build step** for the page, and **works on a phone first.**
+
+## 2. Non-goals
+
+- A guide to writing an Opus decoder. RFC 6716 is that.
+- Comparing Opus with MP3, AAC and others.
+- Taking whole files apart. [Oggrok](https://greeky.org/Oggrok/) does that.
+
+## 3. Decisions
+
+| Question | Decision |
+|---|---|
+| Name | Sound, Squeezed |
+| Order | Music path first, start to finish. Speech path later |
+| Depth | Plain main text, with an optional fold-out in each section |
+| Codec | libopus 1.6.1 (the release, not a development snapshot), as WebAssembly |
+| Sounds | Music made in code, a public-domain voice, the reader's own file or microphone |
+| Channels | One, until the stereo section |
+| Accent colour | Blue (Colour Dots is red, Helpful Noise is teal) |
+| Header | A long wave is squeezed into a small packet, once, with a Replay button |
+| Licence | Mozilla Public License 2.0. Opus keeps its BSD licence |
+
+## 4. Page structure
+
+### Built
+
+1. **A lot of numbers.** What raw sound costs, and what Opus makes of it.
+2. **Slices.** Slice length against delay and quality.
+3. **Sound into pitches.** Keep 5% of the pitches, or 5% of the samples.
+4. **The loudness of each band.** Hear the 21 loudnesses alone, as noise.
+5. **Sharing out the bits.** Real bits per band, slice by slice.
+6. **A band made of pulses.** Pulses, patterns and the bits to name one.
+7. **Filling the holes.** The real decoder, with filling on and off.
+8. **Squeezing out the last drops.** A range coder small enough to watch.
+9. **The packet.** Every byte of a real packet, coloured by its use.
+- **Playground.** Every setting, both paths, links, `.opus` downloads.
+
+### To come
+
+- **Two codecs in one.** Speech, music, and both at once (hybrid).
+- **Speech: guess the next sample.** Send only the mistakes.
+- **Speech: voices repeat.** Reuse the last cycle of the voice.
+- **Stereo.** What the two sides share, and what differs.
+- **Lost packets.** Drop some, and hear Opus cover the gaps.
+- Perhaps: a drum hit smearing backwards, and how short blocks stop it; a blind test
+  like Helpful Noise's, to find the bitrate where you can't tell.
+
+## 5. Technical notes
+
+- **The build** (`tools/opus/build.sh`) uses plain clang and wasm-ld, with a tiny
+  stand-in for the C library in `shim/`. Sines and logarithms come from the
+  browser's `Math`. 373 KB, about 160 KB as sent. No SIMD yet: 8 seconds of
+  sound takes about 0.15 seconds to squeeze on a desktop.
+- **The patch** (`trace.patch`) only takes notes, from the encoder (the pitches before
+  rounding) and the decoder (what it read, and how far it had got). The exception is
+  `nofill`, which makes the decoder leave empty bands empty, for section 7.
+- **Checked against another Opus.** On 2026-12-23, packets made here were decoded with
+  libopus 1.4. The output matched ours to within 0.00000015.
+- **Section 3 and 4** use Opus's own transform (`to_pitches`), without the encoder's
+  other preparation. Sections 4 and 6 use simplified copies of one stage, in `model.js`.
+- **Section 6** leaves out spreading and band splitting, and says so.
+- **Section 9's colours** go by how far the decoder had read after each stage. A range
+  coder has no exact borders, so each byte gets the colour of its main use.
+- **Speed.** Sliders wait 90 ms for the reader to pause before squeezing again, and the
+  last six results are kept. If a phone stutters, move the codec to a Web Worker.
+- **Security policy.** WebAssembly needs `'wasm-unsafe-eval'` in the page's CSP. It
+  allows compiling WebAssembly, not running text as JavaScript.
+
+## 6. The voice
+
+`sounds/voice.flac` is LJ001-0005 from the
+[LJ Speech Dataset](https://keithito.com/LJ-Speech-Dataset/): Linda Johnson reading for
+LibriVox. Text and audio are both marked public domain. It's stored at 22,050
+samples a second, so it holds nothing above 11,025 Hz. Taken from the copy in
+the coqui-ai/TTS test data on GitHub. The words: "the invention of movable metal letters in the middle of the fifteenth
+century may justly be considered as the invention of the art of printing."
+
+## 7. Milestones
+
+| # | Milestone | State |
+|---|---|---|
+| 1 | Opus in the browser, with notes | Done |
+| 2 | Sections 1 to 9 | Prototype |
+| 3 | Playground | Prototype |
+| 4 | Listen to every section on a phone, adjust, **publish** | Next |
+| 5 | Speech path and hybrid | |
+| 6 | Stereo and lost packets | |
+| 7 | Entry on greeky.org, final copy edit | |
+
+## 8. To check by ear
+
+These are written from how Opus works and what was measured, but nobody has listened yet:
+
+- Section 2: 2.5 ms slices sound rougher than 20 ms at 32 kb/s.
+- Section 3: at 1%, pitches still carry the tune and samples don't.
+- Section 4: the voice becomes a whisper with some words left.
+- Section 7: the shaker is clearly better with the holes filled.
