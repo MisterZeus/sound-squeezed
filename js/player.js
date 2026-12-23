@@ -20,6 +20,9 @@ function ready() {
   return context;
 }
 
+/** Call from the tap itself when the sound isn't ready yet, so it may play later. */
+export const allowSound = () => { ready(); };
+
 export class Player {
   /** onStop is called when something else on the page starts playing. */
   constructor(onStop) {
@@ -71,6 +74,9 @@ export class Player {
     this.volume = v;
     this.out?.gain.setTargetAtTime(this.loudness(), context.currentTime, 0.02);
   }
+
+  /** Whether the browser is really letting sound out. */
+  get blocked() { return this.playing && context.state !== "running"; }
 
   /** How far through, 0-1. */
   position() { return (((context.currentTime - this.zero) / this.length) % 1 + 1) % 1; }

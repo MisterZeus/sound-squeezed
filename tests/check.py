@@ -217,6 +217,37 @@ def voice_loads_everywhere(b):
 
 
 @check
+def play_tapped_too_early(b):
+    page = b.open()
+    page.context.route("**/opus.wasm", lambda route: (page.wait_for_timeout(1500), route.continue_()))
+    page.reload(wait_until="domcontentloaded")
+    page.eval_on_selector("#raw .stage", "e => e.scrollIntoView()")
+    page.locator("#raw .canvas-actions button").first.click()
+    page.wait_for_selector("#raw button:has-text('Stop')", timeout=15000)
+
+
+@check
+def failures_are_explained(b):
+    page = b.open()
+    page.add_init_script("delete globalThis.WebAssembly")
+    page.reload(wait_until="domcontentloaded")
+    page.eval_on_selector("#raw .stage", "e => e.scrollIntoView()")
+    page.wait_for_function("document.querySelector('#raw .note').textContent.includes('WebAssembly switched off')")
+    assert any("WebAssembly is off" in e for e in b.errors)
+    b.errors.clear()
+
+    page = b.open()  # one bad download, then a second try
+    page.context.route("**/opus.wasm", lambda route: route.fulfill(status=503))
+    page.reload(wait_until="domcontentloaded")
+    page.eval_on_selector("#raw .stage", "e => e.scrollIntoView()")
+    page.wait_for_function("document.querySelector('#raw .note').textContent.includes('503')")
+    page.context.unroute("**/opus.wasm")
+    page.locator("#raw .canvas-actions button").first.click()
+    page.wait_for_selector("#raw button:has-text('Stop')", timeout=15000)
+    b.errors.clear()
+
+
+@check
 def fewer_bits_mean_more_holes(b):
     page = b.open()
     visit(page, "holes")

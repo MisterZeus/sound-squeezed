@@ -81,6 +81,8 @@ conventions it follows.
 - **Section 6** leaves out spreading and band splitting, and says so.
 - **Section 9's colours** go by how far the decoder had read after each stage. A range
   coder has no exact borders, so each byte gets the colour of its main use.
+- **When Opus can't run.** Firefox has no WebAssembly when its JIT compiler is off, as
+  some security settings do. The page says so. Tapping Play early waits, then plays.
 - **Speed.** Sliders wait 90 ms for the reader to pause before squeezing again, and the
   last six results are kept. If a phone stutters, move the codec to a Web Worker.
 - **Security policy.** WebAssembly needs `'wasm-unsafe-eval'` in the page's CSP. It
