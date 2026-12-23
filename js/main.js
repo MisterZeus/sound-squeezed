@@ -21,13 +21,15 @@ const bitrate = (min, max) => {
   format: v => `${v} <abbr title="Kilobits a second: thousands of bits for each second of sound">kb/s</abbr>` };
 };
 const start = { sound: "music", at: 0.2829, volume: 0.5 };
+const dB = `<abbr title="Decibels, a scale for loudness. 10 fewer sounds about half as loud. Here 0 is about the loudest a single pitch can be">dB</abbr>`;
+const HEIGHT = "Height of the wave (1 is the limit)";
 const COMPARE = { original: "Original", opus: "Opus" };
 
 const SECTIONS = {
   raw: {
     type: RawSection,
     versions: COMPARE,
-    charts: [{ name: "wave", label: "A close-up of the sound wave, with the original behind it", caption: "The wave, very close up. Grey is the original." }],
+    charts: [{ name: "wave", side: HEIGHT, label: "A close-up of the sound wave, with the original behind it", caption: "The wave, very close up. Grey is the original." }],
     after: `<div class="sizes" aria-hidden="true"><span>Original</span><div><i class="size-raw"></i></div><span>Opus</span><div><i class="size-opus"></i></div></div>`,
     controls: [bitrate(8, 128)],
     readout: [["raw", "Original, each second"], ["opus", "Opus, each second"], ["times", "Result"], ["file", "This whole sound"]],
@@ -37,7 +39,7 @@ const SECTIONS = {
   slices: {
     type: SliceSection,
     versions: COMPARE,
-    charts: [{ name: "slices", label: "A tenth of a second of sound, divided into slices", caption: "Each slice is squeezed on its own. The shaded one is at the moment chosen." }],
+    charts: [{ name: "slices", side: HEIGHT, label: "A tenth of a second of sound, divided into slices", caption: "Each slice is squeezed on its own. The shaded one is at the moment chosen." }],
     controls: [
       { kind: "select", key: "slice", label: "Slice length", options: SIZES.slice(0, 4) },
       bitrate(16, 96),
@@ -49,8 +51,8 @@ const SECTIONS = {
     type: PitchSection,
     versions: { original: "Original", pitches: "Keep pitches", samples: "Keep samples" },
     charts: [
-      { name: "wave", label: "One slice of the wave, with its neighbours", caption: "One slice as a wave. The sloping edges overlap its neighbours." },
-      { name: "pitch", label: "How strong each pitch in the slice is", caption: "The same slice as pitches. Grey ones are thrown away." },
+      { name: "wave", side: HEIGHT, label: "One slice of the wave, with its neighbours", caption: "One slice as a wave. The sloping edges overlap its neighbours." },
+      { name: "pitch", side: `Loudness of each pitch, in ${dB}`, label: "How strong each pitch in the slice is", caption: "The same slice as pitches. Grey ones are thrown away." },
     ],
     controls: [{ kind: "range", key: "kept", label: "Numbers kept", min: 0, max: 100, step: 1,
       toSlider: v => Math.round(50 * Math.log10(v * 100)), fromSlider: v => 10 ** (v / 50) / 100, format: v => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%` }],
@@ -60,7 +62,7 @@ const SECTIONS = {
   bands: {
     type: BandSection,
     versions: { original: "Original", bands: "Loudness only" },
-    charts: [{ name: "bands", label: "The pitches in one slice, with a level drawn across each band", caption: "Bars are pitches. Each blue line is one band's loudness, rounded to the nearest grey line." }],
+    charts: [{ name: "bands", side: `Loudness, in ${dB}. Same scale as section 3`, label: "The pitches in one slice, with a level drawn across each band", caption: "Bars are pitches. Each blue line is one band's loudness, rounded to the nearest grey line." }],
     controls: [{ kind: "select", key: "step", label: "Rounded to", options: [["1.5", "1.5 dB: fine"], ["3", "3 dB"], ["6", "6 dB: what Opus sends first"], ["12", "12 dB: very coarse"]] }],
     readout: [["numbers", "Numbers for each slice"], ["second", "Numbers a second"]],
     state: { ...start, method: "bands", step: "3" },
@@ -68,7 +70,7 @@ const SECTIONS = {
   sharing: {
     type: ShareSection,
     versions: COMPARE,
-    charts: [{ name: "share", label: "How many bits each band gets", caption: `<span class="key accent"></span>Shape of the band <span class="key second"></span>Finer loudness` }],
+    charts: [{ name: "share", side: "Bits spent on each band", label: "How many bits each band gets", caption: `<span class="key accent"></span>Shape of the band <span class="key second"></span>Finer loudness` }],
     controls: [bitrate(12, 128)],
     readout: [["bits", "Bits in this slice"], ["loud", "For loudness"], ["plan", "For the sharing plan"], ["shape", "For shapes"], ["empty", "Bands with no shape sent"]],
     state: { ...start, method: "opus", bitrate: 32 },
@@ -76,7 +78,7 @@ const SECTIONS = {
   pulses: {
     type: PulseSection,
     versions: { original: "Original", pulses: "Pulses" },
-    charts: [{ name: "pulses", label: "The pitches of one band, and the pulses that stand in for them", caption: "One band. Grey is the real shape, blue is the pulses." }],
+    charts: [{ name: "pulses", side: "Strength of each pitch (1 is the band's strongest)", label: "The pitches of one band, and the pulses that stand in for them", caption: "One band. Grey is the real shape, blue is the pulses." }],
     controls: [
       { kind: "range", key: "pulses", label: "Pulses", min: 1, max: 24, format: v => `${v}` },
       { kind: "range", key: "band", label: "Band to show", min: 2, max: 20, format: v => `${number(EDGES[v] * 200)} Hz` },
@@ -87,7 +89,7 @@ const SECTIONS = {
   holes: {
     type: HoleSection,
     versions: { original: "Original", empty: "Holes left", filled: "Holes filled" },
-    charts: [{ name: "holes", label: "The pitches Opus rebuilt, with the filled ones in a second colour", caption: `<span class="key accent"></span>Sent <span class="key second"></span>Filled in` }],
+    charts: [{ name: "holes", side: `Loudness, in ${dB}. Same scale as section 3`, label: "The pitches Opus rebuilt, with the filled ones in a second colour", caption: `<span class="key accent"></span>Sent <span class="key second"></span>Filled in` }],
     controls: [bitrate(12, 64)],
     readout: [["bits", "Bits in this slice"], ["empty", "Bands with no shape sent"], ["holes", "Pitches filled in"], ["cost", "Bits spent on filling"]],
     state: { ...start, method: "filled", bitrate: 16 },
@@ -105,7 +107,7 @@ const SECTIONS = {
   playground: {
     type: Playground,
     versions: { original: "Original", opus: "Opus", lost: "What was lost" },
-    charts: [{ name: "spectrum", label: "How loud each band is now, with the original's level marked", caption: "Loudness of each band. The lines mark the original." }],
+    charts: [{ name: "spectrum", side: `Loudness, in ${dB}. Same scale as section 3`, label: "How loud each band is now, with the original's level marked", caption: "Loudness of each band. The lines mark the original." }],
     controls: [
       bitrate(LEAST, MOST),
       { kind: "select", key: "mode", label: "Path", options: [["auto", "Let Opus choose"], ["speech", "Speech (SILK)"], ["music", "Music (CELT)"]] },

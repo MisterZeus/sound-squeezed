@@ -1,5 +1,6 @@
 // Drawing helpers for the charts. Every chart asks `prepare` for a cleared
-// canvas at the screen's own resolution, measured in CSS pixels.
+// canvas at the screen's own resolution, measured in CSS pixels. x = 0 is the
+// left of the plot: the numbers up the side go in the gutter, at x < 0.
 
 import { BANDS, EDGES } from "./codec.js";
 
@@ -10,6 +11,8 @@ export function colours(element) {
     accent: get("accent"), second: get("second"), font: style.fontFamily };
 }
 
+const GUTTER = 36;
+
 export function prepare(canvas) {
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -19,7 +22,36 @@ export function prepare(canvas) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.lineJoin = "round";
-  return [ctx, w, h];
+  ctx.translate(GUTTER, 0);
+  return [ctx, w - GUTTER, h];
+}
+
+const minus = v => String(v).replace("-", "\u2212");
+
+/** Numbers up the side, as [y, value] pairs, each with a faint line across. */
+export function sideAxis(ctx, c, w, marks, lines = true) {
+  ctx.strokeStyle = c.line;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const [y, value] of marks) {
+    text(ctx, c, minus(value), -6, y + 4, "right");
+    if (!lines) continue;
+    ctx.moveTo(0, Math.round(y) + 0.5);
+    ctx.lineTo(w, Math.round(y) + 0.5);
+  }
+  ctx.stroke();
+}
+
+/** The biggest round number (1, 2 or 5, with noughts) that isn't above v. */
+export function roundBelow(v) {
+  const size = 10 ** Math.floor(Math.log10(v) + 1e-9), lead = v / size + 1e-9;
+  return +((lead >= 5 ? 5 : lead >= 2 ? 2 : 1) * size).toPrecision(1);
+}
+
+/** The side numbers for a wave, where 1 is as high as a sample can go. */
+export function waveAxis(ctx, c, w, middle, scale, peak) {
+  const v = roundBelow(peak);
+  sideAxis(ctx, c, w, [[middle - v * scale, v], [middle, 0], [middle + v * scale, -v]]);
 }
 
 export function text(ctx, c, words, x, y, align = "center", colour = c.muted) {
@@ -87,8 +119,15 @@ export function eachPitch(n, w, draw) {
   }
 }
 
-/** Height for a level in decibels, on a chart from `top` down to `bottom`. */
-export const heightOf = (dB, h, top, bottom) =>
-  Math.max(0, Math.min(1, (dB - bottom) / (top - bottom))) * (h - FOOT - 6);
+// Every loudness chart runs from TOP down to BOTTOM, so they can be compared.
+// 0 dB is about the loudest a single pitch can be: a full-height pure tone.
+export const TOP = 0, BOTTOM = -100;
+/** Height of a level in decibels above the foot of a loudness chart. */
+export const heightOf = (dB, h) =>
+  Math.max(0, Math.min(1, (dB - BOTTOM) / (TOP - BOTTOM))) * (h - FOOT - 8);
+
+/** The side numbers for loudness. Multiples of 24, so section 4's steps all land on them. */
+export const loudnessAxis = (ctx, c, w, h, lines) =>
+  sideAxis(ctx, c, w, [0, -24, -48, -72, -96].map(dB => [h - FOOT - heightOf(dB, h), dB]), lines);
 
 export const decibels = v => 20 * Math.log10(Math.max(1e-9, Math.abs(v)));

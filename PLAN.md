@@ -78,6 +78,10 @@ conventions it follows.
   libopus 1.4. The output matched ours to within 0.00000015.
 - **Section 3 and 4** use Opus's own transform (`to_pitches`), without the encoder's
   other preparation. Sections 4 and 6 use simplified copies of one stage, in `model.js`.
+- **Chart heights.** Every chart has a label above it for what its height means, and numbers up
+  the side. Loudness charts (sections 3, 4 and 7, and the playground) share one scale, 0 to
+  -100 dB, where 0 is about the loudest a single pitch can be. Section 7's numbers come from inside
+  the codec, so its scaling and pre-emphasis are undone first (`codecExtra`).
 - **Section 4** rounds the average level of each band's pitches, so all bands share the
   grey lines across the chart. Opus rounds a band's total, less a fixed amount per band.
 - **Section 6** leaves out spreading and band splitting, and says so.

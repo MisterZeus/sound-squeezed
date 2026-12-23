@@ -103,6 +103,7 @@ canvas { width: 100%; display: block; touch-action: pan-y; }
 .chart { margin: 0; }
 .chart canvas { height: 12rem; }
 .chart.tall canvas { height: 16rem; }
+.side { margin: 0 0 0.3rem; font-size: 0.85rem; color: var(--muted); }
 .chart figcaption { margin-top: 0.3rem; font-size: 0.85rem; color: var(--muted); text-align: center; }
 .key { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 3px; margin: 0 0.4rem 0 0.6rem; vertical-align: -0.05rem; }
 dt .key { margin-left: 0; }

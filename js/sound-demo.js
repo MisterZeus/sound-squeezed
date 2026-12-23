@@ -50,7 +50,7 @@ export class SoundDemo extends Demo {
     const { versions, charts, readout, own: takesOwn, after = "" } = this.config;
     stage.innerHTML = `
       ${versions ? `<div class="versions" role="group" aria-label="Which version to hear and see"></div>` : ""}
-      ${charts.map(({ name, label, caption, tall }) => `<figure class="chart${tall ? " tall" : ""}"><div class="canvas-wrap"><canvas
+      ${charts.map(({ name, label, side, caption, tall }) => `<figure class="chart${tall ? " tall" : ""}"><p class="side">↑ ${side}</p><div class="canvas-wrap"><canvas
         data-chart="${name}" role="img" aria-label="${label}"></canvas></div>
         <figcaption>${caption}</figcaption></figure>`).join("")}
       ${after}
