@@ -161,7 +161,7 @@ export class SmearSection extends SoundDemo {
     }
     ctx.stroke();
     text(ctx, c, "60 thousandths of a second", w / 2, h - 5);
-    this.out("pieces", !pieces ? "not cut" : short ? `${short} pieces` : "1 piece");
+    this.out("pieces", !pieces ? "–" : short ? `${short} pieces` : "1 piece");
     this.out("length", !pieces ? "–" : `${short ? 20 / short : 20} ms`);
     this.out("bits", !pieces ? "–" : number(pieces.packets[k].length * 8));
   }

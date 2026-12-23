@@ -253,6 +253,7 @@
           <summary>The technical bit</summary>
           <p>The puff is called pre-echo. The cut slice uses eight short MDCTs in place of one long one, and one flag in the packet says so (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.1">section 4.3.1</a>).</p>
           <p>The encoder decides, by watching for sudden jumps in loudness. The standard doesn't say how. For <em>Never cut</em>, we switched that off in the real encoder. We also switched off a related tool that trades pitch detail for timing one band at a time. Both versions use nearly the same number of bits.</p>
+          <p>How long the puff lasts depends on where the tap falls in its slice. These taps were placed near the end on purpose, where it's longest. A tap at the start of a slice has almost no puff.</p>
           <p>With <em>Cut at hits</em>, nearly silent slices may show as 8 pieces too. The encoder is just being careful.</p>
         </details>
       </div>

@@ -122,7 +122,7 @@ const SECTIONS = {
     charts: [{ name: "smear", side: `Loudness over time, in <abbr title="Decibels, a scale for loudness. 10 fewer sounds about half as loud. Here 0 is as loud as a sound file can hold">dB</abbr>`, label: "Loudness over 60 thousandths of a second, with the edges of the slices marked", caption: "The shaded part is one slice. The line marks the original." }],
     controls: [bitrate(16, 96), { kind: "toggle", key: "slow", label: "Slow motion" }],
     readout: [["pieces", "This slice is in"], ["length", "Each lasts"], ["bits", "Bits in this slice"]],
-    state: { ...start, sound: "taps", at: 0.2005, method: "whole", bitrate: 32, slow: false },
+    state: { ...start, sound: "taps", at: 0.2005, method: "whole", bitrate: 24, slow: false },
   },
   playground: {
     type: Playground,
