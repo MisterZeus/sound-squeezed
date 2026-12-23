@@ -20,7 +20,7 @@ const bitrate = (min, max) => {
     toSlider: nearest, fromSlider: i => values[i],
   format: v => `${v} <abbr title="Kilobits a second: thousands of bits for each second of sound">kb/s</abbr>` };
 };
-const start = { sound: "music", at: 0.2829, volume: 0.5 };
+const start = { sound: "music", at: 0.3013, volume: 0.5 };
 const dB = `<abbr title="Decibels, a scale for loudness. 10 fewer sounds about half as loud. Here 0 is about the loudest a single pitch can be">dB</abbr>`;
 const HEIGHT = "Height of the wave (1 is the limit)";
 const COMPARE = { original: "Original", opus: "Opus" };
@@ -34,7 +34,7 @@ const SECTIONS = {
     controls: [bitrate(8, 128)],
     readout: [["raw", "Original, each second"], ["opus", "Opus, each second"], ["times", "Result"], ["file", "This whole sound"]],
     own: true,
-    state: { ...start, at: 0.27, method: "opus", bitrate: 64 },
+    state: { ...start, at: 0.279, method: "opus", bitrate: 64 },
   },
   slices: {
     type: SliceSection,
@@ -92,7 +92,7 @@ const SECTIONS = {
     charts: [{ name: "holes", side: `Loudness, in ${dB}. Same scale as section 3`, label: "The pitches Opus rebuilt, with the filled ones in a second colour", caption: `<span class="key accent"></span>Sent <span class="key second"></span>Filled in` }],
     controls: [bitrate(12, 64)],
     readout: [["bits", "Bits in this slice"], ["empty", "Bands with no shape sent"], ["holes", "Pitches filled in"], ["cost", "Bits spent on filling"]],
-    state: { ...start, method: "filled", bitrate: 16 },
+    state: { ...start, method: "filled", bitrate: 12 },
   },
   range: { type: RangeDemo, state: { same: 0.8 } },
   packet: {

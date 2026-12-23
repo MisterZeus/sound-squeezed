@@ -38,7 +38,7 @@ index afde197..6b04657 100644
        collapse_masks[i*C+C-1] = (unsigned char)y_cm;
        balance += pulses[i] + tell;
 diff --git a/celt/celt_decoder.c b/celt/celt_decoder.c
-index aba91c1..1206acb 100644
+index aba91c1..1b803e6 100644
 --- a/celt/celt_decoder.c
 +++ b/celt/celt_decoder.c
 @@ -50,6 +50,11 @@
@@ -131,7 +131,8 @@ index aba91c1..1206acb 100644
 +   STAGE(10);
     unquant_energy_finalise(mode, start, end, (qext_bytes > 0) ? NULL : oldBandE,
           fine_quant, fine_priority, len*8-ec_tell(dec), dec, C);
-    if (anti_collapse_on)
+-   if (anti_collapse_on)
++   if (anti_collapse_on && !nofill)
        anti_collapse(mode, X, collapse_masks, LM, C, N,
              start, end, oldBandE, oldLogE, oldLogE2, pulses, st->rng, 0, st->arch);
  

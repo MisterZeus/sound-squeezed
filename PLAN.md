@@ -73,7 +73,8 @@ conventions it follows.
   sound takes about 0.15 seconds to squeeze on a desktop.
 - **The patch** (`trace.patch`) only takes notes, from the encoder (the pitches before
   rounding) and the decoder (what it read, and how far it had got). The exception is
-  `nofill`, which makes the decoder leave empty bands empty, for section 7.
+  `nofill`, which makes the decoder leave empty bands empty, for section 7. It turns off both
+  folding and anti-collapse, which would otherwise fill the holes on sudden hits.
 - **Checked against another Opus.** On 2026-12-23, packets made here were decoded with
   libopus 1.4. The output matched ours to within 0.00000015.
 - **Section 3 and 4** use Opus's own transform (`to_pitches`), without the encoder's
@@ -134,4 +135,6 @@ These are written from how Opus works and what was measured, but nobody has list
 - Section 2: 2.5 ms slices sound rougher than 20 ms at 32 kb/s.
 - Section 3: at 1%, pitches still carry the tune and samples don't.
 - Section 4: the voice becomes a whisper with some words left.
-- Section 7: the shaker is clearly better with the holes filled.
+- Section 7: the shaker is clearly better with the holes filled. (The first shaker couldn't be
+  heard at all, on 2026-12-23: too quiet, too high, and hidden behind the notes. The new one is
+  measured by `shaker_can_be_heard`.)
