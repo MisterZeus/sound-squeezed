@@ -14,7 +14,7 @@ import { allowSound, Player, readSound, record } from "./player.js";
 import { getSound, own, setOwnSound, soundKey, soundNow, SOUNDS } from "./sounds.js";
 
 const RECORD_SECONDS = 5;
-const LIGHT = new Set(["at", "method", "volume", "band"]);  // these never change the sounds themselves
+const LIGHT = new Set(["at", "method", "volume", "band", "slow"]);  // these never change the sounds themselves
 
 let codec;
 /** Load Opus once, for whichever section needs it first. */
@@ -116,12 +116,17 @@ export class SoundDemo extends Demo {
     if (this.waiting) {
       this.cancelWait();
       this.play();
-    } else if (this.playing) this.player.play(this.samples(), this.state.at);
+    } else if (this.playing) this.send();
     this.controlFor.at.sync();
     this.schedule();
   }
 
   say(words) { this.note.textContent = words; }
+
+  /** Hand the player what to play. Slow motion is a quarter of the speed. */
+  send(starting = false) {
+    this.player.play(this.samples(), this.state.at, starting, this.state.slow ? 0.25 : 1);
+  }
 
   /** What plays. */
   samples() { return this.result.versions[this.state.method]; }
@@ -132,11 +137,11 @@ export class SoundDemo extends Demo {
       // Wait for the slider to rest a moment, as this can take a while on a phone.
       clearTimeout(this.timer);
       if (this.near) this.timer = setTimeout(() => this.settle(), 90);
-    } else if (this.playing && (key === "method" || key === "at")) {
+    } else if (this.playing && (key === "method" || key === "at" || key === "slow")) {
       if (key === "at") this.player.silence();
       this.swap ??= requestAnimationFrame(() => {
         this.swap = null;
-        if (this.playing) this.player.play(this.samples(), this.state.at);
+        if (this.playing) this.send();
       });
     }
     this.schedule();
@@ -152,7 +157,7 @@ export class SoundDemo extends Demo {
       return;
     }
     this.player.setVolume(this.state.volume);
-    this.player.play(this.samples(), this.state.at, true);
+    this.send(true);
     this.playing = true;
     this.playButton.textContent = "Stop";
     setTimeout(() => {

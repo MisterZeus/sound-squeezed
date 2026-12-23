@@ -2,7 +2,7 @@
 
 > An interactive, scrollable page that follows a sound through the Opus codec, step by step, in plain English. Free, runs the real encoder in the browser, no sign-up.
 
-Each section has a live demo that can be played. It covers raw samples, slices (frames), turning sound into pitches (the MDCT), the loudness of 21 bands, sharing out bits between them, describing a band with pulses (pyramid vector quantisation), filling empty bands (folding), range coding, and a real packet with every byte explained. This is Opus's music path, CELT. The speech path, SILK, can be heard in the playground, which squeezes music, a voice, a file or the reader's microphone at any bitrate from 6 to 256 kb/s, and saves the result as an .opus file. Optional fold-outs give the real terms and link to RFC 6716.
+Each section has a live demo that can be played. It covers raw samples, slices (frames), turning sound into pitches (the MDCT), the loudness of 21 bands, sharing out bits between them, describing a band with pulses (pyramid vector quantisation), filling empty bands (folding), range coding, a real packet with every byte explained, how lost packets are covered for, and why sudden sounds need shorter blocks (pre-echo). This is Opus's music path, CELT. The speech path, SILK, can be heard in the playground, which squeezes music, a voice, a file or the reader's microphone at any bitrate from 6 to 256 kb/s, and saves the result as an .opus file. Optional fold-outs give the real terms and link to RFC 6716.
 
 ## Links
 

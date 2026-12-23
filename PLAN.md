@@ -3,8 +3,8 @@
 A scrollable, interactive web page that follows one sound through the Opus codec,
 from the raw wave to a packet of bytes, and explains each step in plain English.
 
-> Status: prototype, 2026-12-23. Milestones 1 to 3 are built. Not yet tried on a
-> real phone or in Firefox.
+> Status: live, 2026-12-23. Sections 1 to 11 and the playground are built, and 1 to 9 have been
+> tried in Firefox on a real phone. The speech path is next.
 
 Planned address: <https://greeky.org/sound-squeezed/>. Sibling to
 [Colour Dots](https://github.com/MisterZeus/colour-dots) and
@@ -53,6 +53,8 @@ conventions it follows.
 7. **Filling the holes.** The real decoder, with filling on and off.
 8. **Squeezing out the last drops.** A range coder small enough to watch.
 9. **The packet.** Every byte of a real packet, coloured by its use.
+10. **Lost packets.** Drop some, and hear Opus cover the gaps.
+11. **Smeared hits.** Why sudden sounds need short pieces, with slow motion.
 - **Playground.** Every setting, both paths, links, `.opus` downloads.
 
 ### To come
@@ -61,9 +63,7 @@ conventions it follows.
 - **Speech: guess the next sample.** Send only the mistakes.
 - **Speech: voices repeat.** Reuse the last cycle of the voice.
 - **Stereo.** What the two sides share, and what differs.
-- **Lost packets.** Drop some, and hear Opus cover the gaps.
-- Perhaps: a drum hit smearing backwards, and how short blocks stop it; a blind test
-  like Helpful Noise's, to find the bitrate where you can't tell.
+- Perhaps: a blind test like Helpful Noise's, to find the bitrate where you can't tell.
 
 ## 5. Technical notes
 
@@ -90,6 +90,12 @@ conventions it follows.
   no pulses. Green is anti-collapse, in slices cut into short pieces, where it can reach low bands.
   Until 2026-12-23 both kinds were orange, which looked as if Opus filled holes everywhere, and
   leftover memory showed as "sent" above the highest band.
+- **Section 10** uses the decoder's own concealment, which the standard leaves open. Measured on the
+  music: the first lost slice keeps its loudness within about 1 dB, each later one is some 4 dB
+  quieter, and after 100 ms it changes to noise. The wave itself doesn't match the real one.
+- **Section 11's switch** (`nocut`) turns off the encoder's short blocks and its per-band
+  time-against-pitch trade, for "Never cut". Ten to five milliseconds before a tap, that leaves about
+  -30 dB of noise, against about -88 dB with cutting on.
 - **Section 4** rounds the average level of each band's pitches, so all bands share the
   grey lines across the chart. Opus rounds a band's total, less a fixed amount per band.
 - **Section 6** leaves out spreading and band splitting, and says so.
@@ -125,12 +131,13 @@ century may justly be considered as the invention of the art of printing."
 | # | Milestone | State |
 |---|---|---|
 | 1 | Opus in the browser, with notes | Done |
-| 2 | Sections 1 to 9 | Prototype |
-| 3 | Playground | Prototype |
-| 4 | Listen to every section on a phone, adjust, **publish** | Next |
-| 5 | Speech path and hybrid | |
-| 6 | Stereo and lost packets | |
-| 7 | Entry on greeky.org, final copy edit | |
+| 2 | Sections 1 to 9 | Done |
+| 3 | Playground | Done |
+| 4 | Listen to every section on a phone, adjust, **publish** | Sections 1 to 9 done |
+| 5 | Speech path and hybrid | Next |
+| 6 | Lost packets and smeared hits | Done |
+| 7 | Stereo | |
+| 8 | Entry on greeky.org, final copy edit | |
 
 ## 8. To check by ear
 
@@ -142,3 +149,5 @@ These are written from how Opus works and what was measured, but nobody has list
 - Section 7: the shaker is clearly better with the holes filled. (The first shaker couldn't be
   heard at all, on 2026-12-23: too quiet, too high, and hidden behind the notes. The new one is
   measured by `shaker_can_be_heard`.)
+- Section 10: covered gaps are much less noticeable than silent ones, for one packet at a time.
+- Section 11: the puff before each tap can be heard with "Never cut", most easily in slow motion.

@@ -1,5 +1,5 @@
 /* Notes what the real codec did with one slice of sound, so the page can show
-   it. Reading these never changes what Opus writes. `nofill` is the exception:
+   it. Reading these never changes what Opus writes. `nofill` and `nocut` are the exceptions. The first:
    it makes the decoder leave empty bands empty, for the section on filling. */
 #ifndef TRACE_H
 #define TRACE_H
@@ -25,4 +25,5 @@ typedef struct {
 } Trace;
 extern Trace trace;
 extern int nofill;
+extern int nocut;  /* and this makes the encoder never cut a slice into short pieces, for the section on hits */
 #endif

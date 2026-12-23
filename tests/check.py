@@ -24,7 +24,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-SECTIONS = ("raw", "slices", "pitches", "bands", "sharing", "pulses", "holes", "range", "packet", "playground")
+SECTIONS = ("raw", "slices", "pitches", "bands", "sharing", "pulses", "holes", "range", "packet", "lost", "smear", "playground")
 CHECKS = []
 
 
@@ -159,6 +159,49 @@ def holes_are_told_apart(b):
       return r;""")
     assert found["beyond"] == 0, "pitches shown above the highest band sent"
     assert found["plainGaps"] == 0 and found["hitGaps"] > 0, found
+
+
+@check
+def covering_keeps_the_loudness(b):
+    page = b.open(bypass_csp=True)
+    first, third, arrived = codec(page, """const { losses } = await import('./js/repair-sections.js');
+      const o = { bitrate: 48000 }, all = c.squeeze(music, o), n = all.packets.length, change = [[], [], []];
+      const level = (s, k) => { let e = 1e-9; for (let i = k * 960 - 312; i < (k + 1) * 960 - 312; i++) e += (s[i] ?? 0) ** 2; return 10 * Math.log10(e); };
+      const lost = losses(n, 0.2, 3, 0), r = c.squeeze(music, { ...o, lost });
+      lost.forEach((k, i) => change[i % 3].push(level(r.samples, k) - level(all.samples, k)));
+      const middle = a => a.sort((x, y) => x - y)[a.length >> 1];
+      return [middle(change[0]), middle(change[2]), all.samples.length === music.length && r.samples.every(Number.isFinite)];""")
+    assert arrived
+    assert -5 < first < 2, f"the first lost slice is {first:.1f} dB off"
+    assert third < first - 3, "a longer gap should fade"
+
+
+@check
+def losses_are_as_asked(b):
+    page = b.open(bypass_csp=True)
+    worst = codec(page, """const { losses } = await import('./js/repair-sections.js');
+      let worst = 0;
+      for (const share of [0.05, 0.1, 0.4]) for (const run of [1, 3, 10]) {
+        let n = 0;
+        for (let t = 0; t < 100; t++) n += losses(401, share, run, t).length;
+        worst = Math.max(worst, Math.abs(n / 100 / 401 / share - 1));
+      }
+      return losses(401, 0, 1, 0).length ? 9 : worst;""")
+    assert worst < 0.15, f"off by {worst:.0%}"
+
+
+@check
+def cutting_stops_the_smear(b):
+    page = b.open(bypass_csp=True)
+    whole, cut, sizes = codec(page, """const taps = await s.getSound('taps'), hits = [], o = { bitrate: 32000, trace: true };
+      for (let i = 500, quiet = 500; i < taps.length; i++) if (Math.abs(taps[i]) > 1e-4) { if (quiet > 2000) hits.push(i); quiet = 0; } else quiet++;
+      // From 10 to 5 ms before each tap, where the original is silent.
+      const before = x => hits.map(h => { let e = 1e-12; for (let i = h - 480; i < h - 240; i++) e += x[i] ** 2 / 240; return 10 * Math.log10(e); }).sort((a, b) => a - b)[hits.length >> 1];
+      const w = c.squeeze(taps, { ...o, whole: true }), k = c.squeeze(taps, o), size = r => r.packets.reduce((a, p) => a + p.length, 0);
+      if (w.traces.some(t => t.short) || !hits.every(h => k.traces[c.sliceAt(h, k)].short)) return [0, 0, 0];
+      return [before(w.samples), before(k.samples), size(w) / size(k)];""")
+    assert whole > -45 and cut < -75, f"before the taps: {whole:.0f} dB never cut, {cut:.0f} dB cut"
+    assert abs(sizes - 1) < 0.05, "both should cost about the same"
 
 
 @check
@@ -463,6 +506,34 @@ def nothing_moves_while_playing(b):
             }""", s)
             assert len(heights) == 1, f"{s} changes height at {width} px: {sorted(heights)}"
         page.close()
+
+
+@check
+def slow_motion_and_next_gap(b):
+    page = b.open()
+    visit(page, "smear")
+    page.locator("#smear button:has-text('Play Sound')").click()
+    page.wait_for_timeout(400)
+    at = lambda: float(page.input_value("#smear input[id^=ctl-at-]")) * 8
+    speeds = []
+    for slow in (False, True):
+        page.set_checked("#smear input[type=checkbox]", slow)
+        page.wait_for_timeout(300)
+        a = at()
+        page.wait_for_timeout(1500)
+        speeds.append(at() - a)
+    assert 2.5 < speeds[0] / speeds[1] < 6, f"moved {speeds} seconds"
+    page.locator("#smear button:has-text('Stop')").click()
+
+    visit(page, "lost")
+    assert out(page, "lost", "this") == "lost", "it should open on a gap"
+    seen = set()
+    for _ in range(3):
+        page.locator("#lost button:has-text('Next gap')").click()
+        page.wait_for_timeout(150)
+        assert out(page, "lost", "this") == "lost"
+        seen.add(page.input_value("#lost input[id^=ctl-at-]"))
+    assert len(seen) == 3, seen
 
 
 @check
