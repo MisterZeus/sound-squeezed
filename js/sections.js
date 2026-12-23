@@ -162,7 +162,17 @@ export class BandSection extends SoundDemo {
     bandAxis(ctx, c, w, h);
     const only = this.state.method === "bands";
     bars(ctx, w, h, only ? made[k] : slices[k], decibels, range, () => (only ? c.second : c.muted));
-    const loud = roundLoudness(bandLengths(slices[k]), +this.settled.step);
+    const step = +this.settled.step, loud = roundLoudness(bandLengths(slices[k]), step);
+    // Every level the loudness could be rounded to. Over the bars, but faint.
+    ctx.strokeStyle = c.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let dB = Math.floor(range[0] / step) * step; dB > range[1]; dB -= step) {
+      const y = h - FOOT - heightOf(dB, h, ...range);
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+    }
+    ctx.stroke();
     ctx.strokeStyle = c.accent;
     ctx.lineWidth = 3;
     ctx.beginPath();

@@ -78,6 +78,8 @@ conventions it follows.
   libopus 1.4. The output matched ours to within 0.00000015.
 - **Section 3 and 4** use Opus's own transform (`to_pitches`), without the encoder's
   other preparation. Sections 4 and 6 use simplified copies of one stage, in `model.js`.
+- **Section 4** rounds the average level of each band's pitches, so all bands share the
+  grey lines across the chart. Opus rounds a band's total, less a fixed amount per band.
 - **Section 6** leaves out spreading and band splitting, and says so.
 - **Section 9's colours** go by how far the decoder had read after each stage. A range
   coder has no exact borders, so each byte gets the colour of its main use.
