@@ -7,7 +7,7 @@
 // A subclass lists its versions, charts and controls in its config, works out
 // the versions in `compute(settings)`, and draws in `show(result, colours)`.
 
-import { load, NO_WASM, RATE, squeeze } from "./codec.js";
+import { load, plain, RATE, squeeze } from "./codec.js";
 import { colours } from "./charts.js";
 import { Demo, percent } from "./demo.js";
 import { allowSound, Player, readSound, record } from "./player.js";
@@ -24,9 +24,8 @@ const codecReady = () => (codec ??= load().catch(e => {
 }));
 
 /** What to tell the reader when a sound can't be made ready. */
-const whatWentWrong = e => (e.message === NO_WASM
-  ? "This browser has WebAssembly switched off, and this page needs it to run Opus. A security setting may be blocking it."
-  : `The sound couldn't be made ready. Tap Play Sound to try again. (${e.name}: ${e.message})`);
+const whatWentWrong = e => `The sound couldn't be made ready. Tap Play Sound to try again. (${e.name}: ${e.message})`;
+const PLAIN = "WebAssembly is off in this browser, so a slower copy of Opus is running. The results are the same.";
 
 // Whole-sound results are slow to make and big, so sections share the last few.
 const recent = new Map();
@@ -99,9 +98,14 @@ export class SoundDemo extends Demo {
     try {
       await Promise.all([codecReady(), getSound(wanted.sound)]);
       if (turn !== this.turn) return;  // the reader has moved on
+      if (plain) {  // this can take a second or more, so say so first
+        this.say("Working…");
+        await new Promise(r => setTimeout(r, 40));
+        if (turn !== this.turn) return;
+      }
       this.result = this.compute(wanted);
       this.settled = wanted;
-      this.say(this.config.own ? "Your sounds stay on this device. They're never uploaded or kept." : "");
+      this.say([plain ? PLAIN : "", this.config.own ? "Your sounds stay on this device. They're never uploaded or kept." : ""].join(" ").trim());
     } catch (e) {
       console.error(e);
       if (turn !== this.turn) return;

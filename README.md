@@ -33,6 +33,7 @@ python3 -m http.server
 | `js/hero.js` | The wave in the header |
 | `js/controls.js`, `js/abbr-tips.js`, `js/csp-report.js` | Shared with Colour Dots and Helpful Noise |
 | `opus.wasm` | Opus, built by `tools/opus/build.sh` |
+| `js/opus-plain.js` | The same, as plain JavaScript, for browsers with WebAssembly off. Built, not edited |
 
 ## Rebuilding Opus
 
@@ -41,7 +42,7 @@ notes what the codec does with each slice (`tools/opus/trace.h`). The patch
 doesn't change what Opus writes. It only needs rebuilding if you change something in `tools/opus/`:
 
 ```sh
-sudo apt install clang lld   # once
+sudo apt install clang lld binaryen   # once
 sh tools/opus/build.sh
 ```
 
@@ -60,6 +61,6 @@ phone too.
 
 ## Licence
 
-[Mozilla Public License 2.0](LICENSE), apart from `opus.wasm`, which is built from
-Opus and keeps its [own licence](tools/opus/COPYING) (BSD). The voice in `sounds/` is
+[Mozilla Public License 2.0](LICENSE), apart from `opus.wasm` and `js/opus-plain.js`, which are
+built from Opus and keep its [own licence](tools/opus/COPYING) (BSD). The voice in `sounds/` is
 in the public domain; its source is in [PLAN.md](PLAN.md).

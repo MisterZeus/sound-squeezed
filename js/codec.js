@@ -12,19 +12,27 @@ const MOST = 960;
 
 let x, f32, i32, u8;
 
-export const NO_WASM = "WebAssembly is off";
+/** Whether this is the slower copy of Opus, in plain JavaScript. */
+export let plain = false;
 
-/** Load the codec. `bytes` is for tests; the page fetches it. */
+/**
+ * Load the codec. Some browsers, or add-ons such as NoScript, take WebAssembly
+ * away. Then the same codec, translated to plain JavaScript, stands in.
+ * `bytes` is for tests; the page fetches it.
+ */
 export async function load(bytes) {
-  if (typeof WebAssembly === "undefined") throw new Error(NO_WASM);
-  bytes ??= await fetch(new URL("../opus.wasm", import.meta.url)).then(r => {
-    if (!r.ok) throw new Error(`opus.wasm: ${r.status}`);
-    return r.arrayBuffer();
-  });
-  const env = Object.fromEntries(["sin", "cos", "tan", "acos", "atan", "atan2", "exp", "log", "log10", "pow", "tanh"]
-    .map(k => [k, Math[k]]));
-  const { instance } = await WebAssembly.instantiate(bytes, { env });
-  x = instance.exports;
+  if (typeof WebAssembly === "undefined") {
+    x = await import("./opus-plain.js");
+    plain = true;
+  } else {
+    bytes ??= await fetch(new URL("../opus.wasm", import.meta.url)).then(r => {
+      if (!r.ok) throw new Error(`opus.wasm: ${r.status}`);
+      return r.arrayBuffer();
+    });
+    const env = Object.fromEntries(["sin", "cos", "tan", "acos", "atan", "atan2", "exp", "log", "log10", "pow", "tanh"]
+      .map(k => [k, Math[k]]));
+    x = (await WebAssembly.instantiate(bytes, { env })).instance.exports;
+  }
   f32 = new Float32Array(x.memory.buffer);
   i32 = new Int32Array(x.memory.buffer);
   u8 = new Uint8Array(x.memory.buffer);
