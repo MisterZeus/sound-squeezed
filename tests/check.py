@@ -324,6 +324,31 @@ def fewer_bits_mean_more_holes(b):
 
 
 @check
+def pulses_chart_zooms_to_the_band(b):
+    page = b.open()
+    visit(page, "pulses")
+    set_range(page, "pulses", "band", 20)
+    for pulses in (1, 4, 24):
+        set_range(page, "pulses", "pulses", pulses)
+        # The grey bars, which are see-through, should reach well up the chart.
+        reach = page.eval_on_selector("#pulses canvas", """e => {
+          const copy = document.createElement('canvas');
+          copy.width = e.width; copy.height = e.height;
+          const x = copy.getContext('2d', { willReadFrequently: true });
+          x.drawImage(e, 0, 0);
+          const d = x.getImageData(0, 0, e.width, e.height).data, half = e.height / 2;
+          let most = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 95 || d[i + 3] > 135) continue;
+            const p = i / 4, px = p % e.width, py = Math.floor(p / e.width);
+            if (px > 80) most = Math.max(most, Math.abs(py - half) / half);
+          }
+          return most;
+        }""")
+        assert reach > 0.5, f"with {pulses} pulses, the real shape fills only {reach:.0%} of the height"
+
+
+@check
 def range_coder_numbers(b):
     page = b.open()
     visit(page, "range")

@@ -82,6 +82,9 @@ conventions it follows.
   the side. Loudness charts (sections 3, 4 and 7, and the playground) share one scale, 0 to
   -100 dB, where 0 is about the loudest a single pitch can be. Section 7's numbers come from inside
   the codec, so its scaling and pre-emphasis are undone first (`codecExtra`).
+- **Section 6's chart** zooms to the real shape, for each band and moment. Pulses more than
+  1.5 times taller than it are cut short, with an arrow. Heights are shares of the band's
+  whole strength, which is how Opus codes a shape.
 - **Section 4** rounds the average level of each band's pitches, so all bands share the
   grey lines across the chart. Opus rounds a band's total, less a fixed amount per band.
 - **Section 6** leaves out spreading and band splitting, and says so.
