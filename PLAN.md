@@ -3,7 +3,7 @@
 A scrollable, interactive web page that follows one sound through the Opus codec,
 from the raw wave to a packet of bytes, and explains each step in plain English.
 
-> Status: live, 2026-12-23. Sections 1 to 15 and the playground are built, and 1 to 14 have been
+> Status: live, 2026-12-23. Sections 1 to 16 and the playground are built, and 1 to 14 have been
 > tried in Firefox on a real phone. All the planned sections are done.
 
 Planned address: <https://greeky.org/sound-squeezed/>. Sibling to
@@ -59,11 +59,11 @@ conventions it follows.
 13. **Guess the next sample.** Send only the mistakes. How far to look back is a slider.
 14. **Voices repeat.** Reuse the last cycle of the voice, inside the real decoder.
 15. **Two sides.** Stereo: what left and right share, what differs, and when Opus stops sending the difference.
+16. **How low can you go?** A blind test, to find the bitrate where the reader stops hearing a difference.
 - **Playground.** Every setting, both paths, links, `.opus` downloads.
 
 ### To come
 
-- Perhaps: a blind test like Helpful Noise's, to find the bitrate where you can't tell.
 
 ## 5. Technical notes
 
@@ -109,6 +109,11 @@ conventions it follows.
 - **Section 15** is the only one with two channels. A stereo sound is one channel (the mix) with a `sides`
   property, so every other section can still use it. The encoder drops to one channel at about 17 kb/s, and stops
   sending the difference from a band that rises with the bitrate: 9 at 20 kb/s, 10 at 32, 15 at 64, 21 at 160.
+- **Section 16, the blind test** (`blind-test.js`), follows Helpful Noise's: eight goes a level, and two wrong ends it,
+  so guessing passes 9 times in 256. Bitrates are `LEVELS`, 12 to 128 kb/s. 128 is where Xiph.Org calls stereo music
+  "pretty much transparent". The chart stays empty until a level is done, and always shows both sounds, so nothing gives
+  X away. Loudness is matched by power over the whole sound, by turning the louder one down. X can only be answered
+  once it has played, and nothing plays until both sounds for that level are ready.
 - **Performance review, 2026-12-24.** Measured in Chrome at a quarter of a desktop's speed, 390 px wide:
   - Loading: 227 KB compressed, of which Opus is 160. First text at 0.8 s with 1.6 Mb/s and 150 ms delay. Nothing runs when idle.
   - The page shifted by 0.18 as the header's wave arrived. Its space is now reserved.

@@ -24,7 +24,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-SECTIONS = ("raw", "slices", "pitches", "bands", "sharing", "pulses", "holes", "range", "packet", "lost", "smear", "paths", "guess", "repeat", "stereo",
+SECTIONS = ("raw", "slices", "pitches", "bands", "sharing", "pulses", "holes", "range", "packet", "lost", "smear", "paths", "guess", "repeat", "stereo", "blind",
             "playground")
 CHECKS = []
 
@@ -282,6 +282,69 @@ def header_leaves_room(b):
 
 
 @check
+def blind_test(b):
+    """X must be what it's said to have been, the levels must follow the rules, and nothing may give X away."""
+    page = b.open()
+    page.add_init_script("""(() => { window.played = []; const copy = AudioBuffer.prototype.copyToChannel;
+      AudioBuffer.prototype.copyToChannel = function (d, n) { if (n === 0) played.push(d); return copy.call(this, d, n); };
+      const random = Math.random; window.force = null; Math.random = () => window.force ?? random(); })()""")
+    page.reload()
+    page.wait_for_timeout(2000)  # the page holds the reader's place just after a refresh
+    visit(page, "blind")
+    ready = lambda: (page.wait_for_timeout(250), page.wait_for_function("() => !document.querySelector('#blind .stage.busy')"), page.wait_for_timeout(80))
+    ready()
+    hear = lambda n: page.click(f"#blind [data-hear={n}]")
+    answer = lambda n: page.click(f"#blind [data-answer={n}]")
+    verdict = lambda: page.inner_text("#blind .verdict")
+    level = lambda: page.inner_text("#blind .control:has(input[id*=bitrate]) output").split()[0]
+    picture = lambda: page.evaluate("document.querySelector('#blind canvas').toDataURL()")
+
+    answer("a")
+    assert verdict() == "Listen to X first.", verdict()
+    seen = set()
+    for _ in range(16):
+        for name in "abx":
+            hear(name)
+            page.evaluate("n => { window['was_' + n] = played.at(-1); }", name)
+        truth = page.evaluate("was_x === was_a ? 'A' : was_x === was_b ? 'B' : '?'")
+        answer("a")
+        assert f"X was {truth}." in verdict(), f"X was really {truth}: {verdict()}"
+        seen.add(truth)
+        page.click("#blind button:has-text('Restart level')")
+    assert seen == {"A", "B"}, seen
+    loud = page.evaluate("[was_a, was_b].map(s => Math.sqrt(s.reduce((q, v) => q + v * v, 0) / s.length))")
+    assert 0.8 < loud[0] / loud[1] < 1.25, f"not equally loud: {loud}"
+
+    page.evaluate("force = 0.1")  # X is now always A
+    page.click("#blind button:has-text('Restart level')")
+    page.click("#blind button:has-text('Stop')")
+    empty, heights = picture(), set()
+    for kbs in ("12", "16", "24", "32", "48", "64", "96", "128"):
+        assert level() == kbs, f"{level()} should be {kbs}"
+        for go in range(8):
+            hear("x")
+            answer("b" if go == 3 else "a")  # one mistake is allowed
+            heights.add(page.evaluate("document.querySelector('#blind .stage').offsetHeight"))
+            if kbs == "12" and go == 5:
+                page.click("#blind button:has-text('Stop')")
+                page.click("#blind [data-hear=a]")
+        assert f"7 out of 8, so you can very likely tell at {kbs} kb/s." in verdict(), verdict()
+        ready()
+        assert out(page, "blind", "wide") == f"{kbs} kb/s", out(page, "blind", "wide")
+    assert "last level" in verdict() and picture() != empty, verdict()
+    assert len(heights) == 1, f"the page jumps: {heights}"
+    page.select_option("#blind select", "taps")
+    ready()
+    for _ in range(2):
+        hear("x")
+        answer("b")
+    assert "2 wrong at 128 kb/s" in verdict() and out(page, "blind", "taps") == "–", verdict()
+    hear("x")
+    answer("a")
+    assert "finished" in verdict(), verdict()
+
+
+@check
 def stages_add_up(b):
     page = b.open(bypass_csp=True)
     bad = codec(page, """const r = c.squeeze(music, { bitrate: 32000, trace: true }), bad = [];
@@ -382,7 +445,7 @@ def every_version_draws_and_plays(b):
     page = b.open()
     for s in SECTIONS:
         visit(page, s)
-        if s in ("range", "packet"):
+        if s in ("range", "packet", "blind"):  # blind_test covers the last
             continue
         pictures = set()
         for button in page.locator(f"#{s} .versions button").all():
