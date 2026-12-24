@@ -283,6 +283,40 @@ def header_leaves_room(b):
 
 
 @check
+def switching_is_seamless(b):
+    """Swap a pure tone for itself, slowly and fast. Any click, dip or slip in time shows up as something that isn't the tone."""
+    page = b.open(bypass_csp=True)
+    page.mouse.click(5, 5)
+    worst, loud = page.evaluate("""async () => {
+      let ear; const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (to, ...rest) {
+        if (to === this.context.destination) {
+          ear = this.context.createAnalyser(); ear.fftSize = 32768; connect.call(this, ear);
+        }
+        return connect.call(this, to, ...rest);
+      };
+      const { Player } = await import('./js/player.js'); const RATE = (await import('./js/codec.js')).RATE;
+      const wait = ms => new Promise(r => setTimeout(r, ms)), n = RATE * 2, w = 2 * Math.PI * 440 / RATE;
+      const tone = Float32Array.from({ length: n }, (_, i) => 0.5 * Math.sin(w * i));
+      const player = new Player(() => {});
+      player.setVolume(1);
+      player.play(tone, 0, true);
+      await wait(1500);
+      for (const ms of [100, 60, 35, 20, 12, 5, 0, 0, 25, 90]) { player.play(tone, 0.3); await wait(ms); }
+      const x = new Float32Array(32768); ear.getFloatTimeDomainData(x);
+      player.silence();
+      let worst = 0, loud = 0;  // a pure tone obeys x[i] = 2 cos(w) x[i-1] - x[i-2]
+      for (let i = 2; i < x.length; i++) {
+        worst = Math.max(worst, Math.abs(x[i] - 2 * Math.cos(w) * x[i - 1] + x[i - 2]));
+        loud = Math.max(loud, Math.abs(x[i]));
+      }
+      return [worst / loud, loud];
+    }""")
+    assert loud > 0.2, f"nothing was heard: {loud}"
+    assert worst < 2e-5, f"a switch can be heard: {worst:.1e} of the tone"
+
+
+@check
 def blind_test(b):
     """X must be what it's said to have been, the levels must follow the rules, and nothing may give X away."""
     page = b.open()

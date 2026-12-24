@@ -7,6 +7,7 @@ import { fromSides, level, SECONDS } from "./sounds.js";
 
 const CEILING = 0.6;
 const FADE = 0.02;    // seconds: long enough to hide clicks
+const LEAD = 0.03;    // seconds ahead that changes are planned
 const FADE_IN = 0.6;  // seconds, when a sound starts
 
 let context, stopOther;
@@ -43,30 +44,37 @@ export class Player {
       this.out.gain.value = this.loudness();
       this.out.connect(ctx.destination);
     }
+    const sides = Array.isArray(samples) ? samples : [samples];  // stereo comes as [left, right]
+    // Copied first, as it takes time and everything after this is against the clock.
+    const buffer = ctx.createBuffer(sides.length, sides[0].length, RATE);
+    sides.forEach((side, c) => buffer.copyToChannel(side, c));
+    const carryOn = this.playing, t = this.end();
     if (starting) {
       if (stopOther && stopOther !== this.onStop) stopOther();
       stopOther = this.onStop;
       this.fade = ctx.createGain();
-      this.fade.gain.setValueAtTime(0, ctx.currentTime);
-      this.fade.gain.linearRampToValueAtTime(1, ctx.currentTime + FADE_IN);
+      this.fade.gain.value = 0;
+      this.fade.gain.setValueAtTime(0, t);
+      this.fade.gain.linearRampToValueAtTime(1, t + FADE_IN);
       this.fade.connect(this.out);
     }
-    const at = this.playing ? this.position() : from;
-    this.silence();
-    const sides = Array.isArray(samples) ? samples : [samples];  // stereo comes as [left, right]
-    const buffer = ctx.createBuffer(sides.length, sides[0].length, RATE);
-    sides.forEach((side, c) => buffer.copyToChannel(side, c));
-    this.length = buffer.duration;
+    const at = carryOn ? this.position(t) : from;
+    this.length = buffer.length / RATE;
+    const offset = Math.round(at * buffer.length) % buffer.length;  // a whole sample, so that both sounds line up
     this.source = ctx.createBufferSource();
     this.source.buffer = buffer;
     this.source.loop = true;
     this.source.playbackRate.value = this.rate = rate;
     this.gain = ctx.createGain();
-    this.gain.gain.setValueAtTime(0, ctx.currentTime);
-    this.gain.gain.linearRampToValueAtTime(1, ctx.currentTime + FADE);
+    this.gain.gain.value = 0;
+    this.gain.gain.setValueAtTime(0, t);
+    this.gain.gain.linearRampToValueAtTime(1, t + FADE);
     this.source.connect(this.gain).connect(this.fade);
-    this.source.start(0, at * this.length);
-    this.zero = ctx.currentTime - (at * this.length) / rate;
+    this.source.start(t, offset / RATE);
+    this.zero = t - offset / RATE / rate;
+    this.begins = t;
+    this.free = t + FADE;
+    this.full = 1;
   }
 
   // Squared, because hearing isn't linear: halfway then sounds about half as loud.
@@ -80,16 +88,33 @@ export class Player {
   /** Whether the browser is really letting sound out. */
   get blocked() { return this.playing && context.state !== "running"; }
 
-  /** How far through, 0-1. */
-  position() { return ((((context.currentTime - this.zero) * this.rate) / this.length) % 1 + 1) % 1; }
+  /** How far through, 0-1, now or at a time to come. */
+  position(t = context.currentTime) { return ((((t - this.zero) * this.rate) / this.length) % 1 + 1) % 1; }
 
-  silence() {
-    if (!this.source) return;
-    const now = context.currentTime;
-    this.gain.gain.cancelScheduledValues(now);
-    this.gain.gain.setTargetAtTime(0, now, FADE / 4);
-    this.source.stop(now + FADE * 2);
+  silence() { if (this.source) this.end(); }
+
+  /**
+   * Fade out what's playing, and say when the next sound should start. Its fade in is the
+   * mirror image of this fade out, so the two always add up. Times are on an exact sample,
+   * and a little ahead, so that both are in place before the browser gets there. A crossfade
+   * always finishes before the next one starts, so there are never three sounds at once.
+   */
+  end() {
+    const soon = Math.ceil((context.currentTime + LEAD) * context.sampleRate) / context.sampleRate;
+    const { source, begins } = this;
     this.source = null;
+    if (source && begins > soon) {  // it hasn't started, so the next sound can take its place
+      source.stop();
+      return (this.free = begins);
+    }
+    const t = Math.max(soon, this.free ?? 0);
+    if (source) {
+      const { gain } = this.gain;
+      gain.setValueAtTime(this.full, t);
+      gain.linearRampToValueAtTime(0, t + FADE);
+      source.stop(t + FADE);
+    }
+    return (this.free = t);
   }
 }
 
