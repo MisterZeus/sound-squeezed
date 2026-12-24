@@ -21,6 +21,9 @@ typedef struct {
   int boost[BANDS];       /* extra bits the encoder asked for, in eighths */
   int resolution[BANDS];  /* time against pitch trade (tf_change) */
   int coded, trim, spread, pitch, silence, bands;
+  int channels;           /* 1 or 2, as sent */
+  int shared_from;        /* bands from here up only send what both sides share */
+  int separate;           /* left and right sent as they are, not as shared and difference */
   float made[MOST];       /* the shape as decoded, holes filled */
 } Trace;
 extern Trace trace;

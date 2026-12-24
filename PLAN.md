@@ -3,8 +3,8 @@
 A scrollable, interactive web page that follows one sound through the Opus codec,
 from the raw wave to a packet of bytes, and explains each step in plain English.
 
-> Status: live, 2026-12-23. Sections 1 to 14 and the playground are built, and 1 to 11 have been
-> tried in Firefox on a real phone. Stereo is next.
+> Status: live, 2026-12-23. Sections 1 to 15 and the playground are built, and 1 to 14 have been
+> tried in Firefox on a real phone. All the planned sections are done.
 
 Planned address: <https://greeky.org/sound-squeezed/>. Sibling to
 [Colour Dots](https://github.com/MisterZeus/colour-dots) and
@@ -58,11 +58,11 @@ conventions it follows.
 12. **Two codecs in one.** The speech path, the music path, and both at once (hybrid).
 13. **Guess the next sample.** Send only the mistakes. How far to look back is a slider.
 14. **Voices repeat.** Reuse the last cycle of the voice, inside the real decoder.
+15. **Two sides.** Stereo: what left and right share, what differs, and when Opus stops sending the difference.
 - **Playground.** Every setting, both paths, links, `.opus` downloads.
 
 ### To come
 
-- **Stereo.** What the two sides share, and what differs.
 - Perhaps: a blind test like Helpful Noise's, to find the bitrate where you can't tell.
 
 ## 5. Technical notes
@@ -103,9 +103,19 @@ conventions it follows.
   `paths_differ_as_the_text_says`. It isn't a listening test, and the text says so.
 - **The original on band charts** (section 12, playground) is a grey bar behind the coloured one (`bandBars`).
   It was a line on top until 2026-12-23, which looked like a level meter's peak marker, jumping for no reason.
-- **Squeezing happens in a worker** (`squeeze-worker.js`). `opus()` in `sound-demo.js` throws `NotYet` when a
+- **Squeezing happens in a worker** (`away-worker.js`). `opus()` in `sound-demo.js` throws `NotYet` when a
   sound isn't ready; `settle()` has it squeezed and runs `compute()` again. So call `opus()` only in `compute()`.
   Before 2026-12-23 it ran on the page's own thread, and sections with several squeezes made sliders stick.
+- **Section 15** is the only one with two channels. A stereo sound is one channel (the mix) with a `sides`
+  property, so every other section can still use it. The encoder drops to one channel at about 17 kb/s, and stops
+  sending the difference from a band that rises with the bitrate: 9 at 20 kb/s, 10 at 32, 15 at 64, 21 at 160.
+- **Performance review, 2026-12-24.** Measured in Chrome at a quarter of a desktop's speed, 390 px wide:
+  - Loading: 227 KB compressed, of which Opus is 160. First text at 0.8 s with 1.6 Mb/s and 150 ms delay. Nothing runs when idle.
+  - The page shifted by 0.18 as the header's wave arrived. Its space is now reserved.
+  - Playing woke the page 60 times a second. Now it's about 10, and each drawing lays the page out once.
+  - Dense waves are drawn as thin bars (`wave`). As jagged lines they kept section 10 busy 85% of the time; now 36%.
+  - The music is made in the worker, and section 3 sorts its samples once instead of at every step of its slider.
+  - Left alone: about 110 MB of sounds and results are kept once every section has been visited (`recent` holds 24).
 - **Section 13** is a simplified copy (`speech-model.js`): it guesses from the original samples.
 - **Section 14** is the real decoder. `Speech` in `trace.h` holds the finished voice and what was left
   after each guess, at 16,000 samples a second or fewer. They're turned up by one shared amount.
@@ -152,7 +162,7 @@ century may justly be considered as the invention of the art of printing."
 | 4 | Listen to every section on a phone, adjust, **publish** | Sections 1 to 9 done |
 | 5 | Speech path and hybrid (sections 12 to 14) | Done |
 | 6 | Lost packets and smeared hits | Done |
-| 7 | Stereo | Next |
+| 7 | Stereo (section 15) and a performance review | Done |
 | 8 | Entry on greeky.org, final copy edit | |
 
 ## 8. To check by ear

@@ -12,7 +12,8 @@ decisions there. [README.md](README.md) has the code map.
 - Main text in plain English; real terms, numbers and links go in the fold-outs. British spelling, short sentences. Explain terms with `<abbr title>`.
 - The page has a strict Content-Security-Policy: no inline styles or scripts in HTML. `wasm-unsafe-eval` is there for Opus.
 - Every chart says what its height means (`side` in `js/main.js`). Loudness charts share one scale: use `heightOf` and `loudnessAxis`.
-- Everything is one channel at 48,000 Hz.
+- Everything is 48,000 Hz, and one channel except in section 15.
+- Slow work goes to the worker (`js/away.js`) or into a `piece()`. Call `opus()` and `piece()` only in `compute()`.
 - Anything that moves needs a way to stop it and stays still under `prefers-reduced-motion`. Nothing plays until tapped.
 - Readers' sounds stay on their device and aren't kept.
 - A new module needs a `modulepreload` line in `index.html`. Load anything slow in `arrive()`, never while the page loads.

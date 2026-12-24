@@ -61,12 +61,12 @@ h2:focus-visible { outline: none; }  /* focused by script, only to move the read
 }
 .source-link:hover { color: var(--link); text-decoration: underline; }
 .hero {
-  position: relative; overflow: hidden; min-height: max(60vh, 21rem);
-  display: grid; grid-template: auto minmax(7rem, 1fr) auto / 100%; justify-items: center;
-  gap: 1rem; padding: 4.5rem 1.25rem 4rem; text-align: center;
+  position: relative; overflow: hidden; 
+  display: grid; --wave: clamp(8rem, 26vh, 15rem); grid-template: auto var(--wave) auto / 100%; align-content: center; justify-items: center;
+  gap: 1rem; padding: 4rem 1.25rem 4rem; text-align: center;
 }
-.hero h1 { grid-row: 1; margin: 0; font-size: clamp(2.1rem, 10.5vw, 6rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1; color: var(--ink); }
-.hero-wave { grid-row: 2; width: calc(100% + 2.5rem); height: 100%; margin: 0 -1.25rem; justify-self: start; }
+.hero h1 { grid-row: 1; margin: 0; font-size: clamp(2.1rem, 10.5vw, 4.5rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1; color: var(--ink); }
+.hero-wave { grid-row: 2; width: calc(100% + 2.5rem); height: var(--wave); margin: 0 -1.25rem; justify-self: start; }
 .hero-card { grid-row: 3; max-width: 36rem; }
 .hero-card p { margin: 0; font-size: 1.1rem; }
 .hero-pause {
@@ -113,6 +113,7 @@ dt .key { margin-left: 0; }
 .key.second { background: var(--second); }
 .stage canvas { transition: opacity 0.2s; }
 .stage.busy canvas { opacity: 0.5; transition-delay: 0.25s; }  /* still working on a new setting */
+.key.second.hollow { background: none; box-shadow: inset 0 0 0 1.5px var(--second); }
 .key.ink { background: var(--fg); }
 .key.grey { background: var(--muted); }
 .key.third { background: var(--third); }

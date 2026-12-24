@@ -34,7 +34,10 @@ export class Demo {
   $(selector) { return this.stage.querySelector(selector); }
 
   /** Fill in a value in the readout. */
-  out(name, text) { this.$(`[data-out=${name}]`).textContent = text; }
+  out(name, text) {
+    const place = this.$(`[data-out=${name}]`);
+    if (place.textContent !== text) place.textContent = text;
+  }
 
   buildControls(descriptors) {
     const el = this.$(".controls");

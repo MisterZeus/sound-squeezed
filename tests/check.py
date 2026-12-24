@@ -24,7 +24,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-SECTIONS = ("raw", "slices", "pitches", "bands", "sharing", "pulses", "holes", "range", "packet", "lost", "smear", "paths", "guess", "repeat",
+SECTIONS = ("raw", "slices", "pitches", "bands", "sharing", "pulses", "holes", "range", "packet", "lost", "smear", "paths", "guess", "repeat", "stereo",
             "playground")
 CHECKS = []
 
@@ -38,8 +38,8 @@ class Browser:
     def __init__(self, chrome, base):
         self.chrome, self.base, self.errors, self.contexts = chrome, base, [], []
 
-    def open(self, where="", width=390, **options):
-        context = self.chrome.new_context(viewport={"width": width, "height": 800}, device_scale_factor=2, **options)
+    def open(self, where="", width=390, height=800, **options):
+        context = self.chrome.new_context(viewport={"width": width, "height": height}, device_scale_factor=2, **options)
         context.route(lambda url: not url.startswith((self.base, "data:", "blob:")), lambda route: route.abort())
         self.contexts.append(context)
         page = context.new_page()
@@ -251,6 +251,37 @@ def guesses_leave_little(b):
 
 
 @check
+def stereo_as_the_text_says(b):
+    """Section 15: one channel at 16 kb/s, fewer shared-only bands as bits grow, and the shaker stays right."""
+    page = b.open(bypass_csp=True)
+    got = codec(page, """const wide = (await s.getSound('wide')).sides;
+      const high = x => c.toPitches(x).reduce((a, p) => a + p.slice(192).reduce((q, v) => q + v * v, 0), 0);
+      return [16, 20, 32, 64, 160].map(r => { const o = c.squeeze(wide, { bitrate: r * 1000, trace: true }), t = o.traces[200];
+        return [t.channels, t.sharedFrom, 10 * Math.log10(high(o.samples[1]) / high(o.samples[0])), Math.max(...wide.map((x, i) => -snr(x, o.samples[i])))]; });""")
+    assert got[0][0] == 1 and all(g[0] == 2 for g in got[1:]), got
+    starts = [g[1] for g in got[1:]]
+    assert starts == sorted(starts) and starts[0] < 12 and starts[-1] >= 20, starts
+    assert all(g[2] > 10 for g in got[1:]), f"the shaker's side, in dB: {got}"
+    assert all(g[3] < -5 for g in got), f"left or right doesn't match: {got}"
+
+
+@check
+def one_channel_music_is_unchanged_by_stereo(b):
+    page = b.open(bypass_csp=True)
+    assert codec(page, "const w = await s.getSound('wide'); return w.length === music.length && !music.sides && w.sides.length === 2;")
+
+
+@check
+def header_leaves_room(b):
+    """The title once filled the window on desktops, and hid Replay below the fold."""
+    for w, h in ((1280, 650), (1366, 650), (1920, 950), (2560, 1300), (390, 700)):
+        page = b.open(width=w, height=h)
+        page.wait_for_timeout(300)
+        bottom = page.evaluate("document.querySelector('.hero-pause').getBoundingClientRect().bottom")
+        assert bottom < h * 0.75, f"{w}x{h}: Replay ends at {bottom:.0f}"
+
+
+@check
 def stages_add_up(b):
     page = b.open(bypass_csp=True)
     bad = codec(page, """const r = c.squeeze(music, { bitrate: 32000, trace: true }), bad = [];
@@ -343,7 +374,7 @@ def page_structure(b):
     for what, items in found.items():
         assert not items, f"{what}: {items}"
     preloads = page.eval_on_selector_all("link[rel=modulepreload]", "l => l.map(e => e.getAttribute('href')).sort()")
-    assert preloads == sorted(f"js/{p.name}" for p in (ROOT / "js").glob("*.js") if p.name not in ("csp-report.js", "opus-plain.js", "squeeze-worker.js")), preloads
+    assert preloads == sorted(f"js/{p.name}" for p in (ROOT / "js").glob("*.js") if p.name not in ("csp-report.js", "opus-plain.js", "away-worker.js")), preloads
 
 
 @check
@@ -371,7 +402,7 @@ def every_version_draws_and_plays(b):
 def voice_loads_everywhere(b):
     page = b.open()
     for s in SECTIONS:
-        if s == "range":
+        if s in ("range", "stereo"):  # these don't offer it
             continue
         visit(page, s)
         page.select_option(f"#{s} select[id^=ctl-sound-]", "voice")
@@ -430,7 +461,7 @@ def bitrate_slider_is_finer_low_down(b):
 def sliders_stay_free(b):
     """The page shouldn't freeze while a new bitrate is worked out, even on something four times slower."""
     page = b.open()
-    for section in ("paths", "repeat", "raw"):
+    for section in ("paths", "repeat", "stereo", "raw"):
         visit(page, section)
         cdp = page.context.new_cdp_session(page)
         cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
@@ -442,6 +473,34 @@ def sliders_stay_free(b):
         cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
         print(f"      {section}: longest freeze {longest:.0f} ms at a quarter speed")
         assert longest < 400, f"{section} froze for {longest:.0f} ms"
+
+
+@check
+def nothing_shifts_while_loading(b):
+    page = b.open()
+    page.add_init_script("""window.shift = 0; new PerformanceObserver(l => l.getEntries().forEach(e => { shift += e.value; }))
+      .observe({ type: 'layout-shift', buffered: true });""")
+    page.reload()
+    page.wait_for_timeout(1500)
+    assert page.evaluate("shift") < 0.01, page.evaluate("shift")
+
+
+@check
+def playing_is_light(b):
+    """While playing, the page wakes and lays itself out about ten times a second, not sixty."""
+    page = b.open()
+    visit(page, "lost")
+    page.click("#lost button:has-text('Play Sound')")
+    page.wait_for_timeout(1000)
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Performance.enable")
+    count = lambda: {m["name"]: m["value"] for m in cdp.send("Performance.getMetrics")["metrics"]}["LayoutCount"]
+    before = count()
+    frames = page.evaluate("""async () => { let n = 0; const real = requestAnimationFrame;
+      window.requestAnimationFrame = f => { n++; return real(f); }; await new Promise(r => setTimeout(r, 2000));
+      window.requestAnimationFrame = real; return n / 2; }""")
+    layouts = (count() - before) / 2
+    assert 5 < frames < 14 and layouts < 20, f"{frames} frames and {layouts} layouts a second"
 
 
 @check

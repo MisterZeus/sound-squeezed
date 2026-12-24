@@ -63,23 +63,24 @@ export function text(ctx, c, words, x, y, align = "center", colour = c.muted) {
 
 /**
  * A stretch of a wave. at(i) gives a sample; `from` and `n` say which ones.
- * Long stretches are drawn as the tallest and lowest point per pixel.
+ * Long stretches show the tallest and lowest point in each half pixel.
  */
 export function wave(ctx, at, from, n, [left, width], middle, scale, colour, thick) {
+  if (n > width * 3) {
+    // A thin bar for each half pixel. Stroking a line this jagged is many times slower.
+    ctx.fillStyle = colour;
+    for (let px = 0; px < width; px += 0.5) {
+      let low = 1, high = -1;
+      const a = from + Math.max(0, Math.floor((px * n) / width) - 1), b = from + Math.floor(((px + 0.5) * n) / width);
+      for (let i = a; i < b; i++) { const v = at(i); if (v < low) low = v; if (v > high) high = v; }
+      ctx.fillRect(left + px, middle - high * scale - thick / 2, Math.min(0.5, width - px), (high - low) * scale + thick);
+    }
+    return;
+  }
   ctx.strokeStyle = colour;
   ctx.lineWidth = thick;
   ctx.beginPath();
-  if (n > width * 3) {
-    for (let px = 0; px < width; px++) {
-      let low = 1, high = -1;
-      const a = from + Math.floor((px * n) / width), b = from + Math.floor(((px + 1) * n) / width);
-      for (let i = a; i < b; i++) { const v = at(i); if (v < low) low = v; if (v > high) high = v; }
-      ctx.lineTo(left + px, middle - high * scale);
-      ctx.lineTo(left + px, middle - low * scale);
-    }
-  } else {
-    for (let i = 0; i < n; i++) ctx.lineTo(left + (i / (n - 1)) * width, middle - at(from + i) * scale);
-  }
+  for (let i = 0; i < n; i++) ctx.lineTo(left + (i / (n - 1)) * width, middle - at(from + i) * scale);
   ctx.stroke();
 }
 

@@ -48,11 +48,11 @@ function readTrace() {
   const coarse = floats(BANDS), fineLoud = floats(BANDS), final = floats(BANDS);
   const bits = ints(BANDS), pulses = ints(BANDS), filled = ints(BANDS), fine = ints(BANDS);
   const boost = ints(BANDS), resolution = ints(BANDS);
-  const [coded, trim, spread, pitch, silence, bands] = ints(6);
+  const [coded, trim, spread, pitch, silence, bands, channels, sharedFrom, separate] = ints(9);
   // Above the last band sent there's only leftover memory.
   const made = floats(MOST).slice(0, n).fill(0, Math.min(n, (EDGES[bands] * n) / 120));
   return { n, short, loud, shape, total, raw, coarse, fineLoud, final, bits, pulses, filled, fine,
-    boost, resolution, coded, trim, spread, pitch, silence, bands, made };
+    boost, resolution, coded, trim, spread, pitch, silence, bands, channels, sharedFrom, separate, made };
 }
 
 /** The Speech struct in trace.h, in the same order. Null if SILK wasn't used. */
@@ -66,10 +66,20 @@ function readSpeech() {
   return { rate, n, kind, order, lag, settings: settings / 8, mistakes: mistakes / 8, said, first, second };
 }
 
+// Moving samples in and out of the codec's memory, where two channels take turns.
+function put(from, at, many) {
+  if (many === 1) f32.set(from, at);
+  else for (let i = 0; i < from.length; i++) f32[at + i * many] = from[i];
+}
+function take(to, start, n, at, many) {
+  if (many === 1) to.set(f32.subarray(at, at + n), start);
+  else for (let i = 0; i < n; i++) to[start + i] = f32[at + i * many];
+}
+
 export const MODES = { auto: 0, speech: 1, music: 2, both: 3 };
 
 /**
- * Squeeze a sound and open it up again.
+ * Squeeze a sound and open it up again. For stereo, `input` is [left, right], and so is `samples`.
  * Options: bitrate (bits a second), size (samples a slice), mode (a key of MODES),
  * constant (every packet the same size), trace (keep notes; "speech" for SILK's), empty (leave holes),
  * whole (never cut a slice into short pieces), lost (the numbers of packets that
@@ -78,22 +88,24 @@ export const MODES = { auto: 0, speech: 1, music: 2, both: 3 };
  */
 export function squeeze(input, { bitrate = 64000, size = 960, mode = "music", constant = false, trace = false, empty = false,
   whole = false, lost = [] } = {}) {
-  const delay = x.start(bitrate, MODES[mode], constant ? 1 : 0, whole ? 1 : 0), missing = new Set(lost);
+  const sides = Array.isArray(input) ? input : [input], many = sides.length, length = sides[0].length;
+  const delay = x.start(bitrate, MODES[mode], constant ? 1 : 0, whole ? 1 : 0, sides.length), missing = new Set(lost);
   if (delay < 0) throw new Error(`Opus error ${delay}`);
-  const count = Math.ceil((input.length + delay) / size);
-  const out = new Float32Array(count * size), packets = [], traces = [];
+  const count = Math.ceil((length + delay) / size);
+  const out = sides.map(() => new Float32Array(count * size)), packets = [], traces = [];
   const sound = x.sound() / 4, packet = x.packet();
   for (let i = 0; i < count; i++) {
-    f32.fill(0, sound, sound + size);
-    f32.set(input.subarray(i * size, (i + 1) * size), sound);
+    f32.fill(0, sound, sound + size * many);
+    sides.forEach((side, c) => put(side.subarray(i * size, (i + 1) * size), sound + c, many));
     const bytes = x.encode(size);
     if (bytes < 0) throw new Error(`Opus error ${bytes}`);
     packets.push(u8.slice(packet, packet + bytes));
     if (missing.has(i)) x.cover(size); else x.decode(bytes, empty ? 1 : 0);
-    out.set(f32.subarray(sound, sound + size), i * size);
+    out.forEach((side, c) => take(side, i * size, size, sound + c, many));
     if (trace === "speech") traces.push(readSpeech()); else if (trace) traces.push(readTrace());
   }
-  return { samples: out.slice(delay, delay + input.length), packets, traces, delay, size };
+  const samples = out.map(side => side.slice(delay, delay + length));
+  return { samples: many > 1 ? samples : samples[0], packets, traces, delay, size };
 }
 
 /** Which slice holds a sample of the input. The encoder looks at it `delay` later. */
