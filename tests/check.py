@@ -795,6 +795,44 @@ def slow_motion_and_next_gap(b):
 
 
 @check
+def first_tap_is_heard(b):
+    """It opens on a tap. The fade in must be over by then, and the chart must allow for slow headphones."""
+    page = b.open(bypass_csp=True)
+    visit(page, "smear")
+    page.evaluate("""() => {
+      const connect = AudioNode.prototype.connect;
+      window.loudest = 0;
+      AudioNode.prototype.connect = function (to, ...rest) {
+        if (to === this.context.destination && !window.ear) {
+          window.sound = this.context;
+          window.ear = this.context.createScriptProcessor(1024, 1, 1);
+          ear.onaudioprocess = e => { for (const v of e.inputBuffer.getChannelData(0)) loudest = Math.max(loudest, Math.abs(v)); };
+          connect.call(this, ear);
+          connect.call(ear, to);
+        }
+        return connect.call(this, to, ...rest);
+      };
+    }""")
+    page.locator("#smear button:has-text('Original')").click()
+    for slow in (False, True):
+        page.set_checked("#smear input[type=checkbox]", slow)
+        page.evaluate("loudest = 0")
+        page.locator("#smear button:has-text('Play Sound')").click()
+        page.wait_for_timeout(1100)
+        page.locator("#smear button:has-text('Stop')").click()
+        got = page.evaluate("loudest")
+        assert got > 0.07, f"the first tap only reached {got:.3f}, slow motion {slow}"
+        set_range(page, "smear", "at", 0.2005)
+    page.evaluate("Object.defineProperty(sound, 'outputLatency', { value: 1 })")
+    page.locator("#smear button:has-text('Play Sound')").click()
+    page.wait_for_timeout(1000)
+    at = float(page.input_value("#smear input[id^=ctl-at-]")) * 8
+    assert at < 1.5, f"with a second's delay the chart should have barely moved, but it's at {at:.2f} s"
+    page.locator("#smear button:has-text('Stop')").click()
+    b.errors[:] = [e for e in b.errors if "ScriptProcessorNode" not in e]  # only this check uses one
+
+
+@check
 def playground_links(b):
     page = b.open("#playground?s=voice&v=lost&b=10&f=1920&m=speech&c=1")
     visit(page, "playground")
