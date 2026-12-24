@@ -35,7 +35,8 @@ export class Player {
 
   /**
    * Start, or swap to other samples at the same moment. `from` is 0-1.
-   * Starting fades in gently. Swaps are quick. `rate` is the speed: 1 is normal.
+   * Starting fades in gently, a little before `from`, so that the moment asked for is
+   * heard in full. Swaps are quick. `rate` is the speed: 1 is normal.
    */
   play(samples, from, starting = false, rate = 1) {
     const ctx = ready();
@@ -58,7 +59,8 @@ export class Player {
       this.fade.gain.linearRampToValueAtTime(1, t + FADE_IN);
       this.fade.connect(this.out);
     }
-    const at = carryOn ? this.position(t) : from;
+    if (!carryOn) this.length = buffer.length / RATE;
+    const at = carryOn ? this.position(t) : starting ? Math.max(0, from - (FADE_IN * rate) / this.length) : from;
     this.length = buffer.length / RATE;
     const offset = Math.round(at * buffer.length) % buffer.length;  // a whole sample, so that both sounds line up
     this.source = ctx.createBufferSource();
@@ -90,6 +92,9 @@ export class Player {
 
   /** How far through, 0-1, now or at a time to come. */
   position(t = context.currentTime) { return ((((t - this.zero) * this.rate) / this.length) % 1 + 1) % 1; }
+
+  /** How far through the reader is hearing, 0-1. Wireless headphones can be a good way behind. */
+  heard() { return this.position(Math.max(this.begins, context.currentTime - (context.outputLatency || 0))); }
 
   silence() { if (this.source) this.end(); }
 

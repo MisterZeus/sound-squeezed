@@ -176,17 +176,16 @@ century may justly be considered as the invention of the art of printing."
 | 7 | Stereo (section 15) and a performance review | Done |
 | 8 | Entry on greeky.org, final copy edit | Done |
 
-## 8. To check by ear
+## 8. Checked by ear
 
-These are written from how Opus works and what was measured, but nobody has listened yet:
+On 2026-12-24, on a phone with headphones:
 
-- Section 2: 2.5 ms slices sound rougher than 20 ms at 32 kb/s.
-- Section 3: at 1%, pitches still carry the tune and samples don't.
-- Section 4: the voice becomes a whisper with some words left.
-- Section 7: the shaker is clearly better with the holes filled. (The first shaker couldn't be
-  heard at all, on 2026-12-23: too quiet, too high, and hidden behind the notes. The new one is
-  measured by `shaker_can_be_heard`.)
-- Section 10: covered gaps are much less noticeable than silent ones, for one packet at a time.
-- Section 11: the puff before each tap can be heard with "Never cut", most easily in slow motion.
-- Section 12: on the voice at 12 kb/s, speech sounds clearer than music. At 32, music is better.
-- Section 13: some words can be made out in the mistakes alone.
+- As written: sections 2 (short slices are rougher), 3 (1% of pitches carry the tune), 4 (a whisper
+  with some words left) and 13 (words in the mistakes).
+- Section 7: filling the holes is only a little crisper, so the text says that.
+- Section 10: silent gaps click and covered ones warble. The text now mentions both.
+- Section 12: speech is clearer at 12 kb/s, but both paths sound good on the voice at 32.
+- Section 11: some taps showed on the chart but couldn't be heard, in every version. The first tap after
+  Play was lost in the fade in, so playing now starts early enough for the fade to be over by the
+  moment shown. The chart also allows for the delay of wireless headphones, where the browser
+  gives it (`first_tap_is_heard`). **To listen to again.**

@@ -211,7 +211,7 @@ export class SoundDemo extends Demo {
     if (!this.playing) return;
     this.following = setTimeout(() => requestAnimationFrame(() => {
       if (this.playing && this.player.playing) {
-        this.state.at = +this.player.position().toFixed(4);
+        this.state.at = +this.player.heard().toFixed(4);
         this.draw();
         this.controlFor.at.sync();  // after drawing, so that the page is only laid out once
       }
