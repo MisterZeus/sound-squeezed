@@ -190,4 +190,5 @@ On 2026-12-24, on a phone with headphones:
   moment shown. The chart also allows for the delay of wireless headphones, where the browser
   gives it (`first_tap_is_heard`). A USB-C headphone adapter dozing off in the silences may also be to
   blame, so a hum at -60 dB, nearly all below 100 Hz, plays beside every sound (`silence_is_never_empty`).
-  It has to be that strong to survive a phone turned well down. **To listen to again.**
+  It has to be that strong to survive a phone turned well down. Heard again with both changes: every tap
+  comes through, on wired headphones through the adapter.
