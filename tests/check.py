@@ -61,7 +61,8 @@ class Browser:
 def visit(page, section):
     page.eval_on_selector(f"#{section} .stage", "e => e.scrollIntoView()")
     page.wait_for_function("""s => { const d = [...document.querySelectorAll(`#${s} dd`)];
-      return d.length && d.every(e => e.textContent); }""", arg=section, timeout=20000)
+      const note = document.querySelector(`#${s} .note`);
+      return d.length && d.every(e => e.textContent) && !note?.textContent.startsWith('Getting'); }""", arg=section, timeout=20000)
     page.wait_for_timeout(150)
 
 
@@ -312,6 +313,24 @@ def blind_test(b):
         seen.add(truth)
         page.click("#blind button:has-text('Restart level')")
     assert seen == {"A", "B"}, seen
+    chosen = lambda: page.get_attribute("#blind [data-hear][aria-pressed=true]", "data-hear")
+    for name in "ba":  # answering leaves the reader where they were
+        hear("x")
+        hear(name)
+        answer("a")
+        page.wait_for_timeout(100)
+        assert chosen() == name, f"moved from {name} to {chosen()}"
+    page.click("#blind button:has-text('Restart level')")
+    hear("x")
+    count = page.evaluate("played.length")
+    page.dblclick("#blind [data-answer=a]")
+    page.wait_for_timeout(500)
+    given = lambda: page.locator("#blind .score li.right, #blind .score li.wrong").count()
+    assert chosen() == "x" and given() == 1, f"on {chosen()}, {given()} answers from a double-tap"
+    assert page.evaluate("played.length") == count + 1, "the new X should always be swapped in"
+    carried = page.evaluate("played.at(-1) === was_a ? 'A' : 'B'")
+    answer("a")
+    assert f"X was {carried}." in verdict(), f"X carried on as {carried}: {verdict()}"
     loud = page.evaluate("[was_a, was_b].map(s => Math.sqrt(s.reduce((q, v) => q + v * v, 0) / s.length))")
     assert 0.8 < loud[0] / loud[1] < 1.25, f"not equally loud: {loud}"
 
@@ -333,7 +352,16 @@ def blind_test(b):
         assert out(page, "blind", "wide") == f"{kbs} kb/s", out(page, "blind", "wide")
     assert "last level" in verdict() and picture() != empty, verdict()
     assert len(heights) == 1, f"the page jumps: {heights}"
+    page.select_option("#blind select", "voice")  # the lowest level leads to the next
+    set_range(page, "blind", "bitrate", 0)
+    assert level() == "6", level()
+    for _ in range(8):
+        hear("x")
+        answer("a")
+    ready()
+    assert level() == "8" and out(page, "blind", "voice") == "6 kb/s", f"{level()}, {verdict()}"
     page.select_option("#blind select", "taps")
+    set_range(page, "blind", "bitrate", 9)
     ready()
     for _ in range(2):
         hear("x")
