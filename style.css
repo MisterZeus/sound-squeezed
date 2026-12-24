@@ -196,3 +196,16 @@ abbr[title] { text-decoration: underline dotted; text-decoration-thickness: 1px;
   .bytes i { color: #000; background: #fff; }
   .versions button[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: -3px; }
 }
+
+/* The blind test (section 16). */
+.answer { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0.6rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.answer p { margin: 0; text-align: center; }
+.answer .versions { width: 100%; }
+.answer .versions button:last-child { flex-grow: 1.4; }
+.score { display: flex; gap: clamp(0.15rem, 1vw, 0.35rem); list-style: none; margin: 0; padding: 0; }
+.score li { width: 1.65rem; height: 1.65rem; display: grid; place-content: center; border: 1px solid var(--control-border); border-radius: 50%; line-height: 1; }
+.score li.right { background: var(--link); border-color: var(--link); color: var(--bg); }
+.score li.wrong { border-width: 2px; border-color: var(--fg); }
+.verdict { min-height: 6.2em; }  /* the page mustn't jump as answers come in */
+@media (min-width: 30rem) { .verdict { min-height: 3.1em; } }
+.best { margin: 0 0 -0.5rem; font-size: 0.9rem; font-weight: 600; }

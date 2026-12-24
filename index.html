@@ -27,6 +27,7 @@
   <link rel="modulepreload" href="js/abbr-tips.js">
   <link rel="modulepreload" href="js/address.js">
   <link rel="modulepreload" href="js/away.js">
+  <link rel="modulepreload" href="js/blind-test.js">
   <link rel="modulepreload" href="js/charts.js">
   <link rel="modulepreload" href="js/codec.js">
   <link rel="modulepreload" href="js/controls.js">
@@ -84,6 +85,7 @@
           <li><a href="#guess">Guess the next sample</a></li>
           <li><a href="#repeat">Voices repeat</a></li>
           <li><a href="#stereo">Two sides</a></li>
+          <li><a href="#blind">How low can you go?</a></li>
         </ol>
         <p><a href="#playground">Playground</a></p>
       </nav>
@@ -335,6 +337,25 @@
           <p>The packet says which band intensity stereo starts at (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.3">section 4.3.3</a>). The left and right loudness of every band is always sent. In the other bands, an angle says how to share the strength out between mid and side.</p>
           <p>The switch to one channel is this encoder's own choice, not part of the standard. It happens at about 17 kb/s for music. Below 32 kb/s it also makes the difference quieter, so the sides move closer together.</p>
           <p>The speech path also sends mid and side. It guesses part of the side from the mid (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.2.8">section 4.2.8</a>).</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="demo" id="blind" data-section="blind">
+      <div class="text">
+        <h2>16. How low can you go?</h2>
+        <p>You've now seen how much Opus throws away. But do you miss it? When you know which sound is which, it's easy to hear a difference that isn't there. This is a <strong><abbr title="Often called an ABX test. You aren't told which sound is which, so you can only go by what you hear">blind test</abbr></strong>, so you don't know.</p>
+        <p>A is the original and B is Opus. X is one of them, picked at random each time. Listen to all three as often as you like, then say which one X is.</p>
+        <p>A level is eight goes, and two wrong ends it. Someone just guessing would pass about one level in 28. It starts at 12 kb/s, which should be easy, and each pass gives Opus more bits. Where do you get stuck?</p>
+        <p class="hint">Use headphones, and switch between the sounds while they play. It helps to pick one small thing and listen only for that, such as the shaker or the start of a note.</p>
+        <p class="hint">Try each sound. The box keeps the highest bitrate where you could tell. Do you get as far with the voice as with the taps? Best of all, use a song you know well.</p>
+        <p class="hint">Getting stuck doesn't prove there's nothing to hear, only that you didn't hear it this time. And trying a level again and again gives luck more chances.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>Xiph.Org, who help make Opus, <a href="https://wiki.xiph.org/Opus_Recommended_Settings">suggest</a> 64 to 128 kb/s for music in stereo. They call 128 “pretty much transparent”, which means people can't tell it from the original. So that's the last level here.</p>
+          <p>The music is in stereo here, and so is your own file if it has two sides. The taps and the voice are one channel, so they need fewer bits. Opus chooses its own path, as it would in real use.</p>
+          <p>People tend to prefer the louder of two sounds, so the louder one is turned down until both carry the same power. Both sounds are ready before either plays, and every switch fades the same way, so a pause or a click can't give X away.</p>
+          <p>Guessing passes 9 times in 256: there are 256 ways for eight goes to turn out, and 9 of them have no more than one wrong.</p>
         </details>
       </div>
     </section>

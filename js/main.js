@@ -10,6 +10,7 @@ import { PacketDemo, PACKET_HTML, PACKET_READOUT } from "./packet-demo.js";
 import { LEAST, MOST, Playground, SIZES } from "./playground.js";
 import { RangeDemo } from "./range-demo.js";
 import { LostSection, SmearSection } from "./repair-sections.js";
+import { BlindTest, LEVELS, RESULTS } from "./blind-test.js";
 import { StereoSection } from "./stereo-section.js";
 import { GuessNextSection, PathSection, RepeatSection } from "./speech-sections.js";
 import { BandSection, HoleSection, PitchSection, PulseSection, RawSection, ShareSection, SliceSection } from "./sections.js";
@@ -170,6 +171,16 @@ const SECTIONS = {
     readout: [["sent", "Slice sent as"], ["alone", "Shaded bands"], ["rate", "Real bitrate"]],
     own: true,
     state: { ...start, sound: "wide", at: 0.301, method: "opus", bitrate: 32 },
+  },
+  blind: {
+    type: BlindTest,
+    sounds: ["wide", "taps", "voice"],
+    versions: {},  // it makes its own buttons
+    charts: [{ name: "blind", side: `Loudness, in ${dB}. Same scale as section 3`, label: "How loud each band is in the original and in Opus, once a level is finished", caption: `<span class="key grey"></span>Original <span class="key accent"></span>Opus` }],
+    controls: [bitrates(LEVELS)],
+    readout: RESULTS,
+    own: true,
+    state: { ...start, sound: "wide", at: 0, bitrate: LEVELS[0] },
   },
   playground: {
     type: Playground,
