@@ -14,9 +14,10 @@ import { GuessNextSection, PathSection, RepeatSection } from "./speech-sections.
 import { BandSection, HoleSection, PitchSection, PulseSection, RawSection, ShareSection, SliceSection } from "./sections.js";
 
 // Small steps at low bitrates, where the ear can tell, and bigger ones higher up.
-const bitrate = (min, max) => {
+/** `by` is the gap between bitrates. Without it, gaps grow with the bitrate. */
+const bitrate = (min, max, by) => {
   const values = [];
-  for (let v = min; v <= max; v += v < 32 ? 1 : v < 64 ? 2 : v < 128 ? 4 : 8) values.push(v);
+  for (let v = min; v <= max; v += by ? by : v < 32 ? 1 : v < 64 ? 2 : v < 128 ? 4 : 8) values.push(v);
   const nearest = v => values.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(values[best] - v) ? i : best), 0);
   return { kind: "range", key: "bitrate", label: "Bitrate", min: 0, max: values.length - 1,
     toSlider: nearest, fromSlider: i => values[i],
@@ -128,8 +129,8 @@ const SECTIONS = {
   paths: {
     type: PathSection,
     versions: { original: "Original", speech: "Speech", both: "Both", music: "Music" },
-    charts: [{ name: "paths", side: `Loudness, in ${dB}. Same scale as section 3`, label: "How loud each band is, coloured by the path that made it", caption: `<span class="key accent"></span>Speech path <span class="key second"></span>Music path <span class="key ink"></span>Original` }],
-    controls: [bitrate(10, 48)],
+    charts: [{ name: "paths", side: `Loudness, in ${dB}. Same scale as section 3`, label: "How loud each band is, coloured by the path that made it", caption: `<span class="key accent"></span>Speech path <span class="key second"></span>Music path <span class="key grey"></span>Original` }],
+    controls: [bitrate(8, 32, 4)],
     readout: [["choice", "Opus would choose"], ["top", "Highest pitch kept"], ["rate", "Real bitrate"]],
     own: true,
     state: { ...start, sound: "voice", at: 0.3, method: "speech", bitrate: 16 },
@@ -153,7 +154,7 @@ const SECTIONS = {
       { name: "voice", side: HEIGHT, label: "The voice over a twenty-fifth of a second, with its cycles striped", caption: "The voice, as the speech path plays it." },
       { name: "left", side: "What's left, magnified", label: "The mistakes left after the first guess and after both", caption: `<span class="key grey"></span>After one guess <span class="key second"></span>After both` },
     ],
-    controls: [bitrate(8, 32), { kind: "toggle", key: "loud", label: "Turn up what's left" }],
+    controls: [bitrate(8, 32, 4), { kind: "toggle", key: "loud", label: "Turn up what's left" }],
     readout: [["kind", "This slice is"], ["pitch", "Cycles a second"], ["one", "Power left after one"], ["two", "Power left after both"], ["settings", "Bits for the rules"], ["mistakes", "Bits for mistakes"]],
     own: true,
     state: { ...start, sound: "voice", at: 0.1454, method: "second", bitrate: 20, loud: true },
@@ -161,7 +162,7 @@ const SECTIONS = {
   playground: {
     type: Playground,
     versions: { original: "Original", opus: "Opus", lost: "What was lost" },
-    charts: [{ name: "spectrum", side: `Loudness, in ${dB}. Same scale as section 3`, label: "How loud each band is now, with the original's level marked", caption: "Loudness of each band. The lines mark the original." }],
+    charts: [{ name: "spectrum", side: `Loudness, in ${dB}. Same scale as section 3`, label: "How loud each band is now, with the original's level marked", caption: `<span class="key grey"></span>Original <span class="key accent"></span>Opus <span class="key second"></span>Lost` }],
     controls: [
       bitrate(LEAST, MOST),
       { kind: "select", key: "mode", label: "Path", options: [["auto", "Let Opus choose"], ["speech", "Speech (SILK)"], ["music", "Music (CELT)"], ["both", "Both (hybrid)"]] },

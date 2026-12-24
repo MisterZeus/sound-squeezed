@@ -111,6 +111,8 @@ canvas { width: 100%; display: block; touch-action: pan-y; }
 dt .key { margin-left: 0; }
 .key.accent { background: var(--accent); }
 .key.second { background: var(--second); }
+.stage canvas { transition: opacity 0.2s; }
+.stage.busy canvas { opacity: 0.5; transition-delay: 0.25s; }  /* still working on a new setting */
 .key.ink { background: var(--fg); }
 .key.grey { background: var(--muted); }
 .key.third { background: var(--third); }

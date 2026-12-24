@@ -1,11 +1,11 @@
 // Sections 12 to 14: the speech path, SILK.
 
-import { BANDS, EDGES, RATE, readFirstByte, sliceAt, toPitches } from "./codec.js";
-import { bandAxis, bandX, decibels, FOOT, heightOf, loudnessAxis, prepare, text, wave, waveAxis } from "./charts.js";
+import { EDGES, RATE, readFirstByte, sliceAt, toPitches } from "./codec.js";
+import { bandAxis, bandBars, decibels, heightOf, loudnessAxis, prepare, text, wave, waveAxis } from "./charts.js";
 import { number } from "./demo.js";
 import { bandLengths, bandSize } from "./model.js";
 import { bitsASecond } from "./sections.js";
-import { opus, remember, SoundDemo } from "./sound-demo.js";
+import { opus, piece, remember, SoundDemo } from "./sound-demo.js";
 import { soundKey, soundNow } from "./sounds.js";
 import { guessWith, joined, matching, power, toFull, toLow, turnedUp } from "./speech-model.js";
 
@@ -34,15 +34,8 @@ export class PathSection extends SoundDemo {
     bandAxis(ctx, c, w, h);
     const k = Math.min(pitches.original.length - 1, Math.floor((at + 60) / 960));
     const level = which => bandLengths(pitches[which][k]).map((v, b) => heightOf(decibels(v / Math.sqrt(bandSize(b))), h));
-    const shown = level(method), base = level("original");
-    for (let b = 0; b < BANDS; b++) {
-      const speech = method === "speech" || (method === "both" && b < SPLIT);
-      ctx.fillStyle = method === "original" ? c.muted : speech ? c.accent : c.second;
-      ctx.fillRect(bandX(b, w) + 1.5, h - FOOT - shown[b], bandX(1, w) - 3, shown[b]);
-      if (method === "original") continue;
-      ctx.fillStyle = c.fg;
-      ctx.fillRect(bandX(b, w) + 1.5, h - FOOT - base[b] - 1, bandX(1, w) - 3, 2);
-    }
+    bandBars(ctx, c, w, h, level("original"), method !== "original" && level(method),
+      b => (method === "speech" || (method === "both" && b < SPLIT) ? c.accent : c.second));
     const choice = PATHS[readFirstByte(auto.packets[sliceAt(at, auto)][0]).mode];
     this.out("choice", { speech: "speech path", music: "music path", both: "both together" }[choice]);
     if (method === "original") {
@@ -119,7 +112,7 @@ export class GuessNextSection extends GuessSection {
 export class RepeatSection extends GuessSection {
   compute({ sound, bitrate }) {
     const made = opus(sound, { bitrate: bitrate * 1000, mode: "speech", trace: "speech" }), n = soundNow(sound).length;
-    const [voice, first, second] = ["said", "first", "second"].map(f => joined(made, f, n));
+    const [voice, first, second] = ["said", "first", "second"].map(f => piece(`${f} ${bitrate} ${soundKey(sound)}`, () => joined(made, f, n)));
     const by = matching(first, voice);  // the same for both, so that they can be compared
     return { versions: { voice, first, second }, louder: { first: turnedUp(first, by), second: turnedUp(second, by) }, made };
   }

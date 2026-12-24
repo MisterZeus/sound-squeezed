@@ -22,6 +22,7 @@ python3 -m http.server
 |---|---|
 | `js/main.js` | What each section starts with |
 | `js/codec.js` | Loads `opus.wasm`; squeezes sounds, and reads what the codec noted |
+| `js/squeeze-worker.js` | Runs the codec on another thread, so that sliders stay free |
 | `js/model.js` | Single stages of Opus on their own: biggest pitches, loudness only, pulses |
 | `js/demo.js`, `js/sound-demo.js` | Shared by all sections: controls, versions, playing, the reader's own sound |
 | `js/sections.js` | Sections 1 to 7 |

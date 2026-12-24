@@ -1,8 +1,8 @@
 // The playground: the whole codec, with every setting, links and downloads.
 
 import { addressFor, readAddress, setAddress } from "./address.js";
-import { BANDS, MODES, RATE, readFirstByte, sliceAt, toPitches } from "./codec.js";
-import { bandAxis, bandX, decibels, FOOT, heightOf, loudnessAxis, prepare } from "./charts.js";
+import { MODES, RATE, readFirstByte, sliceAt, toPitches } from "./codec.js";
+import { bandAxis, bandBars, decibels, heightOf, loudnessAxis, prepare } from "./charts.js";
 import { number } from "./demo.js";
 import { toOgg } from "./ogg.js";
 import { bandLengths, bandSize } from "./model.js";
@@ -44,21 +44,8 @@ export class Playground extends SoundDemo {
     const k = Math.min(pitches.original.length - 1, Math.floor((at + 60) / 960));
     const level = slice => bandLengths(slice).map((v, b) =>
       heightOf(decibels(v / Math.sqrt(bandSize(b))), h));
-    const shown = level(pitches[method][k]), base = level(pitches.original[k]);
-    for (let b = 0; b < BANDS; b++) {
-      ctx.fillStyle = method === "lost" ? c.second : c.accent;
-      ctx.fillRect(bandX(b, w) + 1.5, h - FOOT - shown[b], bandX(1, w) - 3, shown[b]);
-    }
-    if (method !== "original") {
-      ctx.strokeStyle = c.fg;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let b = 0; b < BANDS; b++) {
-        ctx.moveTo(bandX(b, w) + 1.5, h - FOOT - base[b]);
-        ctx.lineTo(bandX(b + 1, w) - 1.5, h - FOOT - base[b]);
-      }
-      ctx.stroke();
-    }
+    bandBars(ctx, c, w, h, level(pitches.original[k]), method !== "original" && level(pitches[method][k]),
+      () => (method === "lost" ? c.second : c.accent));
     const first = readFirstByte(made.packets[sliceAt(at, made)][0]), rate = bitsASecond(made.packets)(made.size);
     this.out("path", { SILK: "speech (SILK)", CELT: "music (CELT)", Hybrid: "both (hybrid)" }[first.mode]);
     this.out("top", `${number(first.top)} Hz`);

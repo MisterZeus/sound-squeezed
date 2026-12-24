@@ -68,7 +68,9 @@ def visit(page, section):
 def set_range(page, section, key, value):
     page.eval_on_selector(f"#{section} input[id^=ctl-{key}-]",
                           "(e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }", str(value))
-    page.wait_for_timeout(900)
+    page.wait_for_timeout(300)  # the slider rests first, then a worker does the squeezing
+    page.wait_for_function("s => !document.querySelector(`#${s} .stage.busy`)", arg=section, timeout=30000)
+    page.wait_for_timeout(300)
 
 
 def out(page, section, name):
@@ -341,7 +343,7 @@ def page_structure(b):
     for what, items in found.items():
         assert not items, f"{what}: {items}"
     preloads = page.eval_on_selector_all("link[rel=modulepreload]", "l => l.map(e => e.getAttribute('href')).sort()")
-    assert preloads == sorted(f"js/{p.name}" for p in (ROOT / "js").glob("*.js") if p.name not in ("csp-report.js", "opus-plain.js")), preloads
+    assert preloads == sorted(f"js/{p.name}" for p in (ROOT / "js").glob("*.js") if p.name not in ("csp-report.js", "opus-plain.js", "squeeze-worker.js")), preloads
 
 
 @check
@@ -422,6 +424,34 @@ def bitrate_slider_is_finer_low_down(b):
         page.eval_on_selector(slider, "(e, v) => { e.value = v; e.dispatchEvent(new Event('input')); }", str(i))
         seen.append(read())
     assert seen[0] == 8 and seen[-1] == 128 and seen[:20] == list(range(8, 28)), seen
+
+
+@check
+def sliders_stay_free(b):
+    """The page shouldn't freeze while a new bitrate is worked out, even on something four times slower."""
+    page = b.open()
+    for section in ("paths", "repeat", "raw"):
+        visit(page, section)
+        cdp = page.context.new_cdp_session(page)
+        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+        page.evaluate("""() => { let last = performance.now(); window.longest = 0; window.watching = true;
+          const step = () => { const now = performance.now(); longest = Math.max(longest, now - last); last = now; if (watching) setTimeout(step, 5); }; step(); }""")
+        for v in (0, 5, 2, 6):
+            set_range(page, section, "bitrate", v)
+        longest = page.evaluate("() => { watching = false; return longest; }")
+        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
+        print(f"      {section}: longest freeze {longest:.0f} ms at a quarter speed")
+        assert longest < 400, f"{section} froze for {longest:.0f} ms"
+
+
+@check
+def works_without_workers(b):
+    page = b.open()
+    page.add_init_script("delete globalThis.Worker")
+    page.reload(wait_until="domcontentloaded")
+    visit(page, "paths")
+    set_range(page, "paths", "bitrate", 6)
+    assert out(page, "paths", "rate") != "–"
 
 
 @check
