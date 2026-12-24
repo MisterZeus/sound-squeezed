@@ -13,12 +13,19 @@ function lowPass(half, cut) {
   });
 }
 
+/** The sound with silence at each end, so that filters can run off it. */
+function padded(input, by) {
+  const out = new Float32Array(input.length + 2 * by);
+  out.set(input, by);
+  return out;
+}
+
 /** From 48,000 samples a second down to 16,000. */
 export function toLow(input) {
-  const half = 48, taps = lowPass(half, 7600 / 48000), out = new Float32Array(Math.ceil(input.length / 3));
+  const half = 48, taps = lowPass(half, 7600 / 48000), out = new Float32Array(Math.ceil(input.length / 3)), x = padded(input, half + 3);
   for (let i = 0; i < out.length; i++) {
     let sum = 0;
-    for (let j = -half; j <= half; j++) sum += (input[i * 3 + j] ?? 0) * taps[j + half];
+    for (let j = 0, at = i * 3 + 3; j <= 2 * half; j++) sum += x[at + j] * taps[j];
     out[i] = sum;
   }
   return out;
@@ -26,11 +33,13 @@ export function toLow(input) {
 
 /** Back up to 48,000 a second, from a rate `times` lower. */
 export function toFull(input, times) {
-  const half = 12 * times, taps = lowPass(half, 0.47 / times), out = new Float32Array(input.length * times);
+  const reach = 12, half = reach * times, taps = lowPass(half, 0.47 / times).map(v => v * times);
+  const out = new Float32Array(input.length * times), x = padded(input, reach + 1);
   for (let i = 0; i < out.length; i++) {
+    const last = Math.floor(i / times) + reach;
     let sum = 0;
-    for (let k = Math.ceil((i - half) / times); k * times <= i + half; k++) sum += (input[k] ?? 0) * taps[k * times - i + half];
-    out[i] = sum * times;
+    for (let k = last, t = last * times - i + half; t >= 0; k--, t -= times) sum += x[k + reach + 1] * taps[t];
+    out[i] = sum;
   }
   return out;
 }

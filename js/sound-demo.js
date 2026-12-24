@@ -38,12 +38,60 @@ export function remember(key, make) {
   }
   const v = make();
   recent.set(key, v);
-  if (recent.size > 14) recent.delete(recent.keys().next().value);
+  if (recent.size > 24) recent.delete(recent.keys().next().value);
   return v;
 }
 
-export const opus = (sound, options) =>
-  remember(`opus ${soundKey(sound)} ${JSON.stringify(options)}`, () => squeeze(soundNow(sound), options));
+/** Thrown by opus() when a sound hasn't been squeezed yet. settle() squeezes it, then tries again. */
+class NotYet {
+  constructor(key, input, options, make) { Object.assign(this, { key, input, options, make }); }
+}
+
+/** A squeezed sound. Only for use in compute(), which is run again once it's ready. */
+export function opus(sound, options) {
+  const key = `opus ${soundKey(sound)} ${JSON.stringify(options)}`;
+  return remember(key, () => { throw new NotYet(key, soundNow(sound), options); });
+}
+
+/** Slow work done here, with a breath before each piece. Also only for use in compute(). */
+export const piece = (key, make) => remember(key, () => { throw new NotYet(key, null, null, make); });
+
+let worker, jobs = 0;
+const waiting = new Map();
+
+/** Squeeze on another thread. If the browser won't allow one, do it here. */
+async function squeezeAway({ key, input, options, make }) {
+  if (make) {
+    await new Promise(r => setTimeout(r, 16));  // long enough for the page to draw and to notice a finger
+    remember(key, make);
+    return;
+  }
+  let made;
+  try {
+    worker ??= startWorker();
+    made = await new Promise((done, failed) => {
+      waiting.set(++jobs, { done, failed });
+      worker.postMessage({ id: jobs, plain, input, options });
+    });
+  } catch {
+    made = squeeze(input, options);
+  }
+  remember(key, () => made);
+}
+
+function startWorker() {
+  const w = new Worker(new URL("./squeeze-worker.js", import.meta.url), { type: "module" });
+  w.onmessage = ({ data: { id, made, error } }) => {
+    const job = waiting.get(id);
+    waiting.delete(id);
+    if (made) job.done(made); else job.failed(new Error(error));
+  };
+  w.onerror = () => {  // it never started
+    for (const job of waiting.values()) job.failed(new Error("No worker"));
+    waiting.clear();
+  };
+  return w;
+}
 
 export class SoundDemo extends Demo {
   build(stage) {
@@ -103,12 +151,17 @@ export class SoundDemo extends Demo {
         await new Promise(r => setTimeout(r, 40));
         if (turn !== this.turn) return;
       }
-      this.result = this.compute(wanted);
+      this.stage.classList.add("busy");
+      const result = await this.work(wanted, () => turn === this.turn);
+      if (!result) return;  // the reader has moved on
+      this.stage.classList.remove("busy");
+      this.result = result;
       this.settled = wanted;
       this.say([plain ? PLAIN : "", this.config.own ? "Your sounds stay on this device. They're never uploaded or kept." : ""].join(" ").trim());
     } catch (e) {
       console.error(e);
       if (turn !== this.turn) return;
+      this.stage.classList.remove("busy");
       this.cancelWait();
       this.say(whatWentWrong(e));
       return;
@@ -119,6 +172,17 @@ export class SoundDemo extends Demo {
     } else if (this.playing) this.send();
     this.controlFor.at.sync();
     this.schedule();
+  }
+
+  /** Run compute(), squeezing whatever it asks for. Gives up, with null, when no longer wanted. */
+  async work(wanted, still) {
+    while (true) {
+      try { return this.compute(wanted); } catch (e) {
+        if (!(e instanceof NotYet)) throw e;
+        await squeezeAway(e);
+        if (!still()) return null;
+      }
+    }
   }
 
   say(words) { this.note.textContent = words; }

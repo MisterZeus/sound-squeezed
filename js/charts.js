@@ -131,3 +131,20 @@ export const loudnessAxis = (ctx, c, w, h, lines) =>
   sideAxis(ctx, c, w, [0, -24, -48, -72, -96].map(dB => [h - FOOT - heightOf(dB, h), dB]), lines);
 
 export const decibels = v => 20 * Math.log10(Math.max(1e-9, Math.abs(v)));
+
+/**
+ * Bars for the bands, each in front of a wider grey one for the original at the same
+ * moment. (Lines looked like the peak markers on a level meter.) `colourOf(b)` picks the front colour.
+ */
+export function bandBars(ctx, c, w, h, original, shown, colourOf) {
+  const bar = (b, height, inset) => ctx.fillRect(bandX(b, w) + inset, h - FOOT - height, bandX(b + 1, w) - bandX(b, w) - 2 * inset, height);
+  original.forEach((height, b) => {
+    ctx.fillStyle = c.muted;
+    bar(b, height, 1);
+    if (!shown) return;
+    ctx.fillStyle = c.bg;  // a thin gap, so that the two can be told apart
+    bar(b, shown[b] && shown[b] + 1, 2.5);
+    ctx.fillStyle = colourOf(b);
+    bar(b, shown[b], 3.5);
+  });
+}

@@ -101,6 +101,11 @@ conventions it follows.
   16 kb/s and up.
 - **Section 12's comparison** is the plain wave error on the voice, checked by
   `paths_differ_as_the_text_says`. It isn't a listening test, and the text says so.
+- **The original on band charts** (section 12, playground) is a grey bar behind the coloured one (`bandBars`).
+  It was a line on top until 2026-12-23, which looked like a level meter's peak marker, jumping for no reason.
+- **Squeezing happens in a worker** (`squeeze-worker.js`). `opus()` in `sound-demo.js` throws `NotYet` when a
+  sound isn't ready; `settle()` has it squeezed and runs `compute()` again. So call `opus()` only in `compute()`.
+  Before 2026-12-23 it ran on the page's own thread, and sections with several squeezes made sliders stick.
 - **Section 13** is a simplified copy (`speech-model.js`): it guesses from the original samples.
 - **Section 14** is the real decoder. `Speech` in `trace.h` holds the finished voice and what was left
   after each guess, at 16,000 samples a second or fewer. They're turned up by one shared amount.
