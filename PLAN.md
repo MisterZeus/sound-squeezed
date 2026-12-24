@@ -117,6 +117,9 @@ conventions it follows.
   once it has played, and nothing plays until both sounds for that level are ready.
   Answering doesn't change which sound is chosen (since 2026-12-24), so X can carry on as the new X. It's swapped
   even when it's the same sound, because not swapping would give it away. A double-tap counts as one answer.
+- **Switching sounds** (`player.js`, the same in Helpful Noise). Switches are true crossfades (since 2026-12-24): the old sound's
+  fade out mirrors the new one's fade in, both start on the same exact sample, and each
+  crossfade finishes before the next starts. Quicker taps replace the one that's waiting. `switching_is_seamless` swaps a tone for itself and listens for anything that isn't the tone.
 - **Performance review, 2026-12-24.** Measured in Chrome at a quarter of a desktop's speed, 390 px wide:
   - Loading: 227 KB compressed, of which Opus is 160. First text at 0.8 s with 1.6 Mb/s and 150 ms delay. Nothing runs when idle.
   - The page shifted by 0.18 as the header's wave arrived. Its space is now reserved.
