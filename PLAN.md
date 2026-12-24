@@ -109,6 +109,7 @@ conventions it follows.
 - **Section 13** is a simplified copy (`speech-model.js`): it guesses from the original samples.
 - **Section 14** is the real decoder. `Speech` in `trace.h` holds the finished voice and what was left
   after each guess, at 16,000 samples a second or fewer. They're turned up by one shared amount.
+  One chart shows only what's playing. Until 2026-12-24 there were two at once, which was hard to follow.
 - **The taps** all land 17 to 19 ms into a slice. At first they were spread about, and those near the
   start of a slice had puffs that showed on the chart but couldn't be heard.
 - **Section 4** rounds the average level of each band's pitches, so all bands share the
@@ -168,4 +169,3 @@ These are written from how Opus works and what was measured, but nobody has list
 - Section 11: the puff before each tap can be heard with "Never cut", most easily in slow motion.
 - Section 12: on the voice at 12 kb/s, speech sounds clearer than music. At 32, music is better.
 - Section 13: some words can be made out in the mistakes alone.
-- Section 14: "After both" is quieter and less buzzy than "After one guess".

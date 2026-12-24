@@ -128,31 +128,27 @@ export class RepeatSection extends GuessSection {
       for (let i = from; i < from + span; i++) peak = Math.max(peak, Math.abs(samples[i]));
       return peak;
     };
-    const draw = (name, lines, peak) => {
-      const [ctx, w, h] = prepare(this.chart(name)), foot = 22, middle = (h - foot) / 2, scale = (middle - 8) / peak;
-      if (cycle) {  // every other cycle shaded, counting from the moment shown
-        ctx.fillStyle = c.faint;
-        for (let i = at - Math.ceil((at - from) / cycle / 2) * 2 * cycle; i < from + span; i += 2 * cycle) {
-          const a = Math.max(0, x(i, w)), b = Math.min(w, x(i + cycle, w));
-          if (b > a) ctx.fillRect(a, 0, b - a, h - foot);
-        }
+    // Both kinds of mistake share a scale, so that the second can be seen to be smaller.
+    const { method } = this.state, whole = top(voice), peak = method === "voice" ? whole : top(first);
+    const [ctx, w, h] = prepare(this.chart("repeat")), foot = 22, middle = (h - foot) / 2, scale = (middle - 8) / peak;
+    if (cycle) {  // every other cycle shaded, counting from the moment shown
+      ctx.fillStyle = c.faint;
+      for (let i = at - Math.ceil((at - from) / cycle / 2) * 2 * cycle; i < from + span; i += 2 * cycle) {
+        const a = Math.max(0, x(i, w)), b = Math.min(w, x(i + cycle, w));
+        if (b > a) ctx.fillRect(a, 0, b - a, h - foot);
       }
-      waveAxis(ctx, c, w, middle, scale, peak);
-      for (const [samples, colour, thick] of lines) {
-        ctx.globalAlpha = samples === this.result.versions[this.state.method] ? 1 : 0.5;  // the one being heard
-        wave(ctx, i => samples[i], from, span, [0, w], middle, scale, colour, thick);
-      }
-      ctx.globalAlpha = 1;
-      text(ctx, c, cycle ? "Each stripe is one cycle" : "No steady pitch here", w / 2, h - 6);
-    };
-    draw("voice", [[voice, c.accent, 1.75]], top(voice));
-    draw("left", [[first, c.muted, 2.25], [second, c.second, 1.5]], top(first));
+    }
+    waveAxis(ctx, c, w, middle, scale, peak);
+    const line = (samples, colour, thick) => wave(ctx, i => samples[i], from, span, [0, w], middle, scale, colour, thick);
+    if (method === "voice") line(voice, c.accent, 1.75);
+    else line(first, c.muted, 1.75);
+    if (method === "second") line(second, c.second, 1.75);
+    const zoom = whole / peak, closer = zoom >= 1.5 ? `${Math.round(zoom)}× closer. ` : "";
+    text(ctx, c, closer + (cycle ? "Each stripe is one cycle" : "No steady cycle here"), w / 2, h - 6);
     this.out("kind", ["quiet", "hissy", "steady"][t?.kind ?? 0]);
     this.out("pitch", cycle ? number(RATE / cycle) : "–");
     const start = k * made.size - made.delay, end = start + made.size, all = power(voice, start, end);
     this.out("one", share(power(first, start, end), all));
     this.out("two", share(power(second, start, end), all));
-    this.out("settings", t ? number(t.settings) : "–");
-    this.out("mistakes", t ? number(t.mistakes) : "–");
   }
 }
