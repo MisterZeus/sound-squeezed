@@ -110,10 +110,13 @@ conventions it follows.
   property, so every other section can still use it. The encoder drops to one channel at about 17 kb/s, and stops
   sending the difference from a band that rises with the bitrate: 9 at 20 kb/s, 10 at 32, 15 at 64, 21 at 160.
 - **Section 16, the blind test** (`blind-test.js`), follows Helpful Noise's: eight goes a level, and two wrong ends it,
-  so guessing passes 9 times in 256. Bitrates are `LEVELS`, 12 to 128 kb/s. 128 is where Xiph.Org calls stereo music
+  so guessing passes 9 times in 256. Bitrates are `LEVELS`, 6 to 128 kb/s, starting at 12. The first two
+  are an easy start for the voice, which is already hard at 16. 128 is where Xiph.Org calls stereo music
   "pretty much transparent". The chart stays empty until a level is done, and always shows both sounds, so nothing gives
   X away. Loudness is matched by power over the whole sound, by turning the louder one down. X can only be answered
   once it has played, and nothing plays until both sounds for that level are ready.
+  Answering doesn't change which sound is chosen (since 2026-12-24), so X can carry on as the new X. It's swapped
+  even when it's the same sound, because not swapping would give it away. A double-tap counts as one answer.
 - **Performance review, 2026-12-24.** Measured in Chrome at a quarter of a desktop's speed, 390 px wide:
   - Loading: 227 KB compressed, of which Opus is 160. First text at 0.8 s with 1.6 Mb/s and 150 ms delay. Nothing runs when idle.
   - The page shifted by 0.18 as the header's wave arrived. Its space is now reserved.

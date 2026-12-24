@@ -180,7 +180,7 @@ const SECTIONS = {
     controls: [bitrates(LEVELS)],
     readout: RESULTS,
     own: true,
-    state: { ...start, sound: "wide", at: 0, bitrate: LEVELS[0] },
+    state: { ...start, sound: "wide", at: 0, bitrate: 12 },
   },
   playground: {
     type: Playground,

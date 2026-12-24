@@ -13,8 +13,9 @@ import { opus, piece, SoundDemo } from "./sound-demo.js";
 import { MENU, soundKey, soundNow } from "./sounds.js";
 import { power, turnedUp } from "./speech-model.js";
 
-export const LEVELS = [12, 16, 24, 32, 48, 64, 96, 128];
+export const LEVELS = [6, 8, 12, 16, 24, 32, 48, 64, 96, 128];
 const GOES = 8, LIMIT = 2;
+const DOUBLE_TAP = 400;  // ms: a second tap this soon after an answer isn't about the new X
 const ROWS = { wide: "Music", taps: "Taps", voice: "Voice", own: "Your sound" };
 
 const mixOf = sides => (sides.length === 1 ? sides[0] : sides[0].map((v, i) => (v + sides[1][i]) / 2));
@@ -53,6 +54,7 @@ export class BlindTest extends SoundDemo {
     title.textContent = "The highest bitrate where you could tell";
     this.$(".readout").before(title);
     this.best = {};  // the highest level passed, for each sound
+    this.hearing = "a";
     this.restart();
   }
 
@@ -93,6 +95,7 @@ export class BlindTest extends SoundDemo {
 
   hear(name) {
     this.hearing = name;
+    this.carriedOn = 0;
     if (this.playing) this.send(); else if (!this.waiting) this.play();
     this.schedule();
   }
@@ -106,11 +109,13 @@ export class BlindTest extends SoundDemo {
 
   tell(words) { this.verdict.textContent = words; }
 
+  /** Pick a new X. The reader stays on whichever sound they chose, so X may carry straight on as the new one. */
   next() {
     this.x = Math.random() < 0.5 ? "a" : "b";
-    this.hearing = "a";
     this.heardX = false;
-    if (this.playing && this.fresh) this.send();
+    this.carriedOn = this.hearing === "x" ? performance.now() : 0;
+    // Swap even if X is the same as before: not swapping would give it away.
+    if (this.playing && this.hearing === "x" && this.fresh) this.send();
     this.schedule();
   }
 
@@ -123,6 +128,7 @@ export class BlindTest extends SoundDemo {
 
   answer(name) {
     if (this.over) return this.tell("This level is finished. Press Restart level, or choose another bitrate.");
+    if (performance.now() - this.carriedOn < DOUBLE_TAP) return;
     if (!this.heardX) return this.tell("Listen to X first.");
     const { bitrate, sound } = this.state, key = soundKey(sound), right = name === this.x;
     const was = `${right ? "Right" : "Wrong"}: X was ${this.x.toUpperCase()}.`;
@@ -146,7 +152,7 @@ export class BlindTest extends SoundDemo {
       }
       this.over = true;
       this.tell(`${well} That's the last level!`);
-    } else this.tell(was);
+    } else this.tell(`${was} Now there's a new X.`);
     this.next();
   }
 
@@ -155,6 +161,7 @@ export class BlindTest extends SoundDemo {
     if (key === undefined) {  // Reset
       this.best = {};
       this.last = null;
+      this.hearing = "a";
     }
     if (key !== "volume" && key !== "at") this.restart();
     super.changed(key);
