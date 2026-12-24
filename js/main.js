@@ -149,15 +149,12 @@ const SECTIONS = {
   },
   repeat: {
     type: RepeatSection,
-    versions: { voice: "Voice", first: "After one guess", second: "After both" },
-    charts: [
-      { name: "voice", side: HEIGHT, label: "The voice over a twenty-fifth of a second, with its cycles striped", caption: "The voice, as the speech path plays it." },
-      { name: "left", side: "What's left, magnified", label: "The mistakes left after the first guess and after both", caption: `<span class="key grey"></span>After one guess <span class="key second"></span>After both` },
-    ],
-    controls: [bitrate(8, 32, 4), { kind: "toggle", key: "loud", label: "Turn up what's left" }],
-    readout: [["kind", "This slice is"], ["pitch", "Cycles a second"], ["one", "Power left after one"], ["two", "Power left after both"], ["settings", "Bits for the rules"], ["mistakes", "Bits for mistakes"]],
+    versions: { voice: "Voice", first: "Mistakes, 1\u00a0guess", second: "Mistakes, 2\u00a0guesses" },
+    charts: [{ name: "repeat", side: HEIGHT, label: "A twenty-fifth of a second of what's playing, with the voice's cycles striped", caption: `<span class="key accent"></span>Voice <span class="key grey"></span>1 guess <span class="key second"></span>2 guesses` }],
+    controls: [bitrate(8, 32, 4), { kind: "toggle", key: "loud", label: "Turn up mistakes" }],
+    readout: [["kind", "This slice is"], ["pitch", "Cycles a second"], ["one", "Power left, 1 guess"], ["two", "Power left, 2 guesses"]],
     own: true,
-    state: { ...start, sound: "voice", at: 0.1454, method: "second", bitrate: 20, loud: true },
+    state: { ...start, sound: "voice", at: 0.1454, method: "voice", bitrate: 20, loud: true },
   },
   playground: {
     type: Playground,
