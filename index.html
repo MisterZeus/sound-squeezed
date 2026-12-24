@@ -98,7 +98,7 @@
           <p class="hint">Look at the wave, too. At low bitrates the two lines drift apart, even where they still sound alike. Opus doesn't try to copy the wave. It tries to copy what you <em>hear</em>, and the rest of this page is about how.</p>
         <details class="extra">
           <summary>The technical bit</summary>
-          <p>This page runs the real thing: libopus 1.6.1, compiled for the browser. Everything here is one channel. Opus covers about 6 to 510 kb/s (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-2.1.1">RFC 6716, section 2.1.1</a>).</p>
+          <p>This page runs the real thing: libopus 1.6.1, compiled for the browser. Every section uses one channel until <a href="#stereo">section 15</a>. Opus covers about 6 to 510 kb/s (section 2.1.1 of the standard, <a href="https://www.rfc-editor.org/rfc/rfc6716#section-2.1.1">RFC 6716</a>).</p>
           <p>The bitrate is a target. Harder moments get more bits and easy ones fewer, which is called variable bitrate.</p>
         </details>
       </div>
@@ -112,7 +112,7 @@
           <p class="hint">Compare 20 ms with 2.5 ms at the same bitrate. The short slices sound rougher, because each one has so few bits to spend. Raise <em>Bitrate</em> and the gap closes.</p>
         <details class="extra">
           <summary>The technical bit</summary>
-          <p>The spec calls a slice a frame. Its length can be 2.5, 5, 10, 20, 40 or 60 ms (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-2.1.4">section 2.1.4</a>). One packet can hold several frames, up to 120 ms.</p>
+          <p>The standard calls a slice a frame. Its length can be 2.5, 5, 10, 20, 40 or 60 ms (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-2.1.4">section 2.1.4</a>). One packet can hold several frames, up to 120 ms.</p>
           <p>The delay shown is one slice plus 6.5 ms that this encoder looks ahead. A low-delay setting cuts the 6.5 ms to 2.5, for 5 ms in all with the shortest slices.</p>
           <p>When something sudden happens, such as a drum hit, Opus can cut a slice into up to eight shorter ones so the hit doesn't smear backwards in time, as <a href="#smear">section 11</a> shows (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.1">section 4.3.1</a>).</p>
         </details>
@@ -270,7 +270,7 @@
     <section class="demo" id="paths" data-section="paths">
       <div class="text">
         <h2>12. Two codecs in one</h2>
-          <p>So far we've followed the music path. But Opus is really two codecs that share a packet. The other one, the <strong>speech path</strong>, was made for voices, and works in a completely different way. The next two sections show how.</p>
+          <p>So far we've followed the music path. But Opus is really two <abbr title="Short for coder-decoder: a way of squeezing sound, and of opening it up again">codecs</abbr> that share a packet. The other one, the <strong>speech path</strong>, was made for voices, and works in a completely different way. Sections 13 and 14 show how.</p>
           <p>The speech path only handles pitches up to 8,000 Hz. That's where most of the sense of speech is, but not the crispness of an “s”. So Opus can also run <strong>both</strong> at once: the speech path for the low part, and the music path for everything above it.</p>
           <p>Which is better? It depends on the bitrate. On this voice at 12 kb/s, the speech path follows the original more closely. Above about 20 kb/s it hardly improves, however many bits it gets, while the music path keeps getting closer.</p>
           <p class="hint">Switch between the paths at 12 kb/s, then at 32. Then change <em>Sound</em> to the music and do the same. The shaker is a good thing to listen for, because the speech path cuts off the top of it.</p>
@@ -343,13 +343,12 @@
       <div class="text">
         <h2 id="playground-heading" tabindex="-1">Playground</h2>
         <p>
-          All of Opus, with every step switched on. Use the music, the voice,
-          a file of yours, or your own voice.
+          All of Opus, with every step switched on, in one channel. Use the
+          music, the voice, a file of yours, or your own voice.
         </p>
         <p>
-          Here it can also take the <strong>speech path</strong>, which works in
-          a different way: it guesses each sample from the ones before it.
-          Leave <em>Path</em> on <em>Let Opus choose</em>, then try the voice and
+          <em>Path</em> picks the speech path, the music path, or both at once.
+          Leave it on <em>Let Opus choose</em>, then try the voice and
           the music at a low bitrate, and see which way it goes.
         </p>
         <p class="hint">

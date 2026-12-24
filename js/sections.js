@@ -50,7 +50,8 @@ export class RawSection extends SoundDemo {
       if (versions.original[from + i] <= 0 && versions.original[from + i + 1] > 0) { from += i; break; }
     }
     let peak = 0.02;
-    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(versions.original[from + i] ?? 0));
+    const shown = versions[this.state.method];  // it can be taller than the original at low bitrates
+    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(versions.original[from + i] ?? 0), Math.abs(shown[from + i] ?? 0));
     const scale = (h / 2 - 6) / (peak * 1.15);
     waveAxis(ctx, c, w, h / 2, scale, peak);
     const line = (s, colour, thick) => wave(ctx, i => s[i] ?? 0, from, n, [0, w], h / 2, scale, colour, thick);

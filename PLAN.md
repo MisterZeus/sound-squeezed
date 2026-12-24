@@ -163,7 +163,7 @@ century may justly be considered as the invention of the art of printing."
 | 5 | Speech path and hybrid (sections 12 to 14) | Done |
 | 6 | Lost packets and smeared hits | Done |
 | 7 | Stereo (section 15) and a performance review | Done |
-| 8 | Entry on greeky.org, final copy edit | |
+| 8 | Entry on greeky.org, final copy edit | Done |
 
 ## 8. To check by ear
 
