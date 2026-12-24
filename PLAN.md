@@ -188,4 +188,6 @@ On 2026-12-24, on a phone with headphones:
 - Section 11: some taps showed on the chart but couldn't be heard, in every version. The first tap after
   Play was lost in the fade in, so playing now starts early enough for the fade to be over by the
   moment shown. The chart also allows for the delay of wireless headphones, where the browser
-  gives it (`first_tap_is_heard`). **To listen to again.**
+  gives it (`first_tap_is_heard`). A USB-C headphone adapter dozing off in the silences may also be to
+  blame, so a hum at -60 dB, nearly all below 100 Hz, plays beside every sound (`silence_is_never_empty`).
+  It has to be that strong to survive a phone turned well down. **To listen to again.**

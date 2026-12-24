@@ -3,7 +3,7 @@
 // Based on Helpful Noise's player.js.
 
 import { RATE } from "./codec.js";
-import { fromSides, level, SECONDS } from "./sounds.js";
+import { fromSides, level, random, SECONDS } from "./sounds.js";
 
 const CEILING = 0.6;
 const FADE = 0.02;    // seconds: long enough to hide clicks
@@ -19,6 +19,59 @@ function ready() {
   }
   if (context.state !== "running") context.resume();
   return context;
+}
+
+/**
+ * Some headphone adapters doze off in silence, and lose the start of the next sound. So
+ * while anything plays, a rumble too faint and low to hear goes out beside it. It's steady,
+ * whatever is chosen and wherever the volume is, so it can't give anything away.
+ */
+const HUM = 0.001;  // -60 dB: still more than nothing with the phone turned down by 40 dB
+let hum, resting;
+
+function makeHum(ctx) {
+  const n = ctx.sampleRate * 4, next = random(5), x = Float32Array.from({ length: n }, () => next() * 2 - 1);
+  const keep = Math.exp((-2 * Math.PI * 40) / ctx.sampleRate);  // smooths away all but the lowest pitches
+  for (let pass = 0; pass < 2; pass++) {
+    let y = 0;
+    for (let i = 0; i < n; i++) y = y * keep + x[i];  // a lap to settle, so that the loop has no seam
+    for (let i = 0; i < n; i++) x[i] = y = y * keep + x[i];
+    const middle = x.reduce((a, v) => a + v, 0) / n;
+    const size = Math.sqrt(x.reduce((a, v) => a + (v - middle) ** 2, 0) / n);
+    for (let i = 0; i < n; i++) x[i] = (x[i] - middle) / size;
+  }
+  const buffer = ctx.createBuffer(1, n, ctx.sampleRate);
+  buffer.copyToChannel(x, 0);
+  return buffer;
+}
+
+let humBuffer;
+function keepAwake(ctx) {
+  clearTimeout(resting);
+  if (hum) return;
+  humBuffer ??= makeHum(ctx);
+  const source = ctx.createBufferSource(), gain = ctx.createGain();
+  source.buffer = humBuffer;
+  source.loop = true;
+  gain.gain.value = 0;
+  gain.gain.setValueAtTime(0, ctx.currentTime);
+  gain.gain.linearRampToValueAtTime(HUM, ctx.currentTime + 0.2);
+  source.connect(gain).connect(ctx.destination);
+  source.start();
+  hum = { source, gain };
+}
+
+/** Stop it soon, unless something else starts first. */
+function letRest() {
+  clearTimeout(resting);
+  resting = setTimeout(() => {
+    if (!hum) return;
+    const { source, gain } = hum, t = context.currentTime;
+    hum = null;
+    gain.gain.setValueAtTime(HUM, t);
+    gain.gain.linearRampToValueAtTime(0, t + 0.2);
+    source.stop(t + 0.2);
+  }, 1000);
 }
 
 /** Call from the tap itself when the sound isn't ready yet, so it may play later. */
@@ -45,6 +98,7 @@ export class Player {
       this.out.gain.value = this.loudness();
       this.out.connect(ctx.destination);
     }
+    keepAwake(ctx);
     const sides = Array.isArray(samples) ? samples : [samples];  // stereo comes as [left, right]
     // Copied first, as it takes time and everything after this is against the clock.
     const buffer = ctx.createBuffer(sides.length, sides[0].length, RATE);
@@ -96,7 +150,11 @@ export class Player {
   /** How far through the reader is hearing, 0-1. Wireless headphones can be a good way behind. */
   heard() { return this.position(Math.max(this.begins, context.currentTime - (context.outputLatency || 0))); }
 
-  silence() { if (this.source) this.end(); }
+  silence() {
+    if (!this.source) return;
+    this.end();
+    letRest();
+  }
 
   /**
    * Fade out what's playing, and say when the next sound should start. Its fade in is the

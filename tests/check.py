@@ -290,7 +290,7 @@ def switching_is_seamless(b):
     worst, loud = page.evaluate("""async () => {
       let ear; const connect = AudioNode.prototype.connect;
       AudioNode.prototype.connect = function (to, ...rest) {
-        if (to === this.context.destination) {
+        if (to === this.context.destination && !ear) {  // the sound comes first, then the hum
           ear = this.context.createAnalyser(); ear.fftSize = 32768; connect.call(this, ear);
         }
         return connect.call(this, to, ...rest);
@@ -792,6 +792,39 @@ def slow_motion_and_next_gap(b):
         assert out(page, "lost", "this") == "lost"
         seen.add(page.input_value("#lost input[id^=ctl-at-]"))
     assert len(seen) == 3, seen
+
+
+@check
+def silence_is_never_empty(b):
+    """A faint, low hum keeps headphone adapters awake while something plays, and stops afterwards."""
+    page = b.open(bypass_csp=True)
+    page.mouse.click(5, 5)
+    found = page.evaluate("""async () => {
+      const ears = [], connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (to, ...rest) {
+        if (to === this.context.destination) {
+          const ear = this.context.createAnalyser(); ear.fftSize = 32768; connect.call(this, ear); ears.push(ear);
+        }
+        return connect.call(this, to, ...rest);
+      };
+      const { Player } = await import('./js/player.js'), wait = ms => new Promise(r => setTimeout(r, ms));
+      const read = () => { const x = new Float32Array(32768); ears.at(-1).getFloatTimeDomainData(x); return x; };
+      const player = new Player(() => {}), nothing = new Float32Array(96000);
+      player.play(nothing, 0, true);
+      await wait(1300);
+      player.play(nothing, 0);  // a switch must not start a second one
+      const x = read(), rms = 20 * Math.log10(Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length));
+      let gap = 0, run = 0;  // the longest stretch of zeros in 16 bits, with a phone turned down by 40 dB
+      for (const v of x) { run = Math.round(v * 327.67) ? 0 : run + 1; gap = Math.max(gap, run); }
+      let rough = 0; for (let i = 1; i < x.length; i++) rough = Math.max(rough, Math.abs(x[i] - x[i - 1]));
+      player.silence();
+      await wait(2300);
+      return { count: ears.length, rms, gap: gap / 48000, rough, after: Math.max(...read().map(Math.abs)) };
+    }""")
+    assert found["count"] == 2, found
+    assert -64 < found["rms"] < -56 and found["gap"] < 0.25, found
+    assert found["rough"] < 1e-4, f"it hisses, so it might be heard: {found}"
+    assert found["after"] == 0, f"it should stop: {found}"
 
 
 @check
