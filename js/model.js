@@ -8,11 +8,13 @@ const M = SLICE / 120;
 export const bandFrom = b => EDGES[b] * M;
 export const bandSize = b => (EDGES[b + 1] - EDGES[b]) * M;
 
-/** Keep only the `keep` biggest numbers of each slice, and zero the rest. */
-export function keepBiggest(slice, keep) {
+/** The sizes of a slice's numbers, smallest first. Slow, so work it out once. */
+export const inOrder = slice => Float32Array.from(slice, Math.abs).sort();
+
+/** Keep only the `keep` biggest numbers of a slice, and zero the rest. `order` comes from inOrder. */
+export function keepBiggest(slice, keep, order) {
   const out = new Float32Array(slice.length);
   if (keep >= slice.length) { out.set(slice); return out; }
-  const order = Float32Array.from(slice, Math.abs).sort();
   const least = order[slice.length - keep];
   let left = keep;
   for (let i = 0; i < slice.length && left > 0; i++) {
@@ -96,7 +98,9 @@ export function scaled(pulses, length) {
   let square = 0;
   for (const p of pulses) square += p * p;
   const scale = square ? length / Math.sqrt(square) : 0;
-  return Float32Array.from(pulses, p => p * scale);
+  const out = new Float32Array(pulses.length);
+  for (let i = 0; i < out.length; i++) out[i] = pulses[i] * scale;
+  return out;
 }
 
 /** How well two shapes match: 1 is the same direction, 0 is unrelated. */

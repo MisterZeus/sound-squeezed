@@ -3,7 +3,7 @@
 // Based on Helpful Noise's player.js.
 
 import { RATE } from "./codec.js";
-import { level, SECONDS } from "./sounds.js";
+import { fromSides, level, SECONDS } from "./sounds.js";
 
 const CEILING = 0.6;
 const FADE = 0.02;    // seconds: long enough to hide clicks
@@ -53,9 +53,10 @@ export class Player {
     }
     const at = this.playing ? this.position() : from;
     this.silence();
-    const buffer = ctx.createBuffer(1, samples.length, RATE);
-    buffer.copyToChannel(samples, 0);
-    this.length = samples.length / RATE;
+    const sides = Array.isArray(samples) ? samples : [samples];  // stereo comes as [left, right]
+    const buffer = ctx.createBuffer(sides.length, sides[0].length, RATE);
+    sides.forEach((side, c) => buffer.copyToChannel(side, c));
+    this.length = buffer.duration;
     this.source = ctx.createBufferSource();
     this.source.buffer = buffer;
     this.source.loop = true;
@@ -94,31 +95,32 @@ export class Player {
 
 // --- sound files and the microphone: never uploaded, never stored --------------
 
-/** A sound file as one channel at Opus's rate. Works before any tap. */
-export async function decodeFile(buffer) {
+/** A sound file's channels, at Opus's rate. Works before any tap. */
+async function decodeChannels(buffer) {
   const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(buffer);
-  const mix = new Float32Array(audio.length);
-  for (let c = 0; c < audio.numberOfChannels; c++) {
-    const channel = audio.getChannelData(c);
-    for (let i = 0; i < mix.length; i++) mix[i] += channel[i] / audio.numberOfChannels;
-  }
-  return mix;
+  return Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c));
 }
+
+const mixed = channels => (channels.length === 1 ? channels[0]
+  : channels[0].map((_, i) => channels.reduce((sum, c) => sum + c[i], 0) / channels.length));
+
+/** A sound file as one channel. */
+export const decodeFile = async buffer => mixed(await decodeChannels(buffer));
 
 /** Up to 8 seconds from the reader's file, starting where the sound does. */
 export async function readSound(blob) {
   if (blob.size > 60e6) throw new Error("Too big");
-  const mix = await decodeFile(await blob.arrayBuffer());
-  let start = mix.findIndex(v => Math.abs(v) > 0.01);
-  if (start < 0) throw new Error("Silent");
-  start = Math.max(0, start - RATE * 0.05);
-  const out = mix.slice(start, start + RATE * SECONDS);
-  if (out.length < RATE / 2) throw new Error("Too short");
-  for (let i = 0; i < 500; i++) {  // no click where it loops
-    out[i] *= i / 500;
-    out[out.length - 1 - i] *= i / 500;
+  const channels = await decodeChannels(await blob.arrayBuffer());
+  const begins = channels.map(c => c.findIndex(v => Math.abs(v) > 0.01)).filter(i => i >= 0);
+  if (!begins.length) throw new Error("Silent");
+  const start = Math.max(0, Math.min(...begins) - RATE * 0.05);
+  const cut = channels.map(c => c.slice(start, start + RATE * SECONDS));
+  if (cut[0].length < RATE / 2) throw new Error("Too short");
+  for (const c of cut) for (let i = 0; i < 500; i++) {  // no click where it loops
+    c[i] *= i / 500;
+    c[c.length - 1 - i] *= i / 500;
   }
-  return level(out);
+  return cut.length === 2 ? fromSides(cut) : level(mixed(cut));
 }
 
 /**

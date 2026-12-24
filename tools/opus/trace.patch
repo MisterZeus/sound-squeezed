@@ -38,7 +38,7 @@ index afde197..6b04657 100644
        collapse_masks[i*C+C-1] = (unsigned char)y_cm;
        balance += pulses[i] + tell;
 diff --git a/celt/celt_decoder.c b/celt/celt_decoder.c
-index aba91c1..1b803e6 100644
+index aba91c1..5b7605b 100644
 --- a/celt/celt_decoder.c
 +++ b/celt/celt_decoder.c
 @@ -50,6 +50,11 @@
@@ -119,7 +119,7 @@ index aba91c1..1b803e6 100644
     ALLOC(X, C*N, celt_norm);   /**< Interleaved normalised MDCTs */
  
  #ifdef ENABLE_QEXT
-@@ -1513,16 +1529,32 @@ int celt_decode_with_ec_dred(CELTDecoder * OPUS_RESTRICT st, const unsigned char
+@@ -1513,16 +1529,35 @@ int celt_decode_with_ec_dred(CELTDecoder * OPUS_RESTRICT st, const unsigned char
     }
  #endif
  
@@ -149,6 +149,9 @@ index aba91c1..1b803e6 100644
 +   trace.pitch = postfilter_pitch;
 +   trace.silence = silence;
 +   trace.bands = end;
++   trace.channels = C;
++   trace.shared_from = C == 2 ? intensity : 0;
++   trace.separate = dual_stereo;
 +   for (i=0;i<N;i++) trace.made[i] = X[i];
     if (silence)
     {

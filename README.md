@@ -6,7 +6,7 @@ runs the real Opus encoder and decoder in the browser. Sibling to
 [Colour Dots](https://github.com/MisterZeus/colour-dots) and
 [Helpful Noise](https://github.com/MisterZeus/helpful-noise).
 
-The music path (sections 1 to 9), what goes wrong and how it's fixed (10 and 11), the speech path (12 to 14), and the playground are built. See
+The music path (sections 1 to 9), what goes wrong and how it's fixed (10 and 11), the speech path (12 to 14), stereo (15), and the playground are built. See
 [PLAN.md](PLAN.md) for the rest. It's at <https://greeky.org/sound-squeezed/>.
 
 No build step for the page. ES modules need HTTP, so to run it locally:
@@ -22,7 +22,7 @@ python3 -m http.server
 |---|---|
 | `js/main.js` | What each section starts with |
 | `js/codec.js` | Loads `opus.wasm`; squeezes sounds, and reads what the codec noted |
-| `js/squeeze-worker.js` | Runs the codec on another thread, so that sliders stay free |
+| `js/away.js`, `js/away-worker.js` | Runs the codec, and makes the music, on another thread, so that sliders stay free |
 | `js/model.js` | Single stages of Opus on their own: biggest pitches, loudness only, pulses |
 | `js/demo.js`, `js/sound-demo.js` | Shared by all sections: controls, versions, playing, the reader's own sound |
 | `js/sections.js` | Sections 1 to 7 |
@@ -30,6 +30,7 @@ python3 -m http.server
 | `js/packet-demo.js` | Section 9: the packet, byte by byte |
 | `js/repair-sections.js` | Sections 10 and 11: lost packets, and smeared hits |
 | `js/speech-sections.js`, `js/speech-model.js` | Sections 12 to 14: the speech path, and a small copy of its first guess |
+| `js/stereo-section.js` | Section 15: stereo |
 | `js/playground.js`, `js/ogg.js` | The playground, its links, and `.opus` files |
 | `js/address.js` | The address bar, and staying put after a refresh |
 | `js/charts.js` | Drawing helpers |

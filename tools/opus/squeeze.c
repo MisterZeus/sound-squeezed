@@ -25,11 +25,11 @@ API(trace) Trace *trace_(void) { return &trace; }
 API(speech) Speech *speech_(void) { return &speech; }
 
 /* mode: 0 Opus chooses, 1 speech (SILK), 2 music (CELT), 3 both (hybrid). Returns the delay in
-   samples, or a negative error. whole: never cut a slice into short pieces. */
-API(start) int start(int bitrate, int mode, int constant, int whole) {
-  if (opus_encoder_get_size(1) > ROOM || opus_decoder_get_size(1) > ROOM) return -100;
-  int e = opus_encoder_init(enc, 48000, 1, OPUS_APPLICATION_AUDIO);
-  if (!e) e = opus_decoder_init(dec, 48000, 1);
+   samples, or a negative error. With 2 channels, samples in `sound` take turns: left, right. whole: never cut a slice into short pieces. */
+API(start) int start(int bitrate, int mode, int constant, int whole, int channels) {
+  if (opus_encoder_get_size(channels) > ROOM || opus_decoder_get_size(channels) > ROOM) return -100;
+  int e = opus_encoder_init(enc, 48000, channels, OPUS_APPLICATION_AUDIO);
+  if (!e) e = opus_decoder_init(dec, 48000, channels);
   if (e) return e;
   opus_encoder_ctl(enc, OPUS_SET_BITRATE(bitrate));
   opus_encoder_ctl(enc, OPUS_SET_COMPLEXITY(10));
@@ -61,8 +61,6 @@ API(decode) int decode(int bytes, int leave_empty) {
 
 /* A packet never came: cover the gap with n samples, in `sound`. */
 API(cover) int cover(int n) { return opus_decode_float(dec, NULL, 0, sound, n, 0); }
-
-API(restart_decoder) int restart_decoder(void) { return opus_decoder_init(dec, 48000, 1); }
 
 /* Opus's own sound-to-pitches transform, on slices of 960 samples. In: 1,080
    samples (120 shared with the next slice). Out: 960 pitches. */

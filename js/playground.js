@@ -8,7 +8,7 @@ import { toOgg } from "./ogg.js";
 import { bandLengths, bandSize } from "./model.js";
 import { bitsASecond } from "./sections.js";
 import { opus, remember, SoundDemo } from "./sound-demo.js";
-import { soundKey, soundNow, SOUNDS } from "./sounds.js";
+import { soundKey, soundNow, MENU } from "./sounds.js";
 
 export const SIZES = [["120", "2.5 ms"], ["240", "5 ms"], ["480", "10 ms"], ["960", "20 ms (usual)"], ["1920", "40 ms"], ["2880", "60 ms"]];
 export const LEAST = 6, MOST = 256;
@@ -74,7 +74,7 @@ export class Playground extends SoundDemo {
     if (!query) return false;
     const q = new URLSearchParams(query), next = { ...this.initial };
     const pick = (key, name, allowed) => { if (allowed.includes(q.get(name))) next[key] = q.get(name); };
-    pick("sound", "s", Object.keys(SOUNDS));
+    pick("sound", "s", MENU);
     pick("method", "v", Object.keys(this.config.versions));
     pick("slice", "f", SIZES.map(([v]) => v));
     pick("mode", "m", Object.keys(MODES));

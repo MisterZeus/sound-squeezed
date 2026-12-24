@@ -26,6 +26,7 @@
   <!-- Every module main.js leads to, so they download together. Add new ones here. -->
   <link rel="modulepreload" href="js/abbr-tips.js">
   <link rel="modulepreload" href="js/address.js">
+  <link rel="modulepreload" href="js/away.js">
   <link rel="modulepreload" href="js/charts.js">
   <link rel="modulepreload" href="js/codec.js">
   <link rel="modulepreload" href="js/controls.js">
@@ -44,6 +45,7 @@
   <link rel="modulepreload" href="js/sounds.js">
   <link rel="modulepreload" href="js/speech-model.js">
   <link rel="modulepreload" href="js/speech-sections.js">
+  <link rel="modulepreload" href="js/stereo-section.js">
   <script data-goatcounter="https://greeky.goatcounter.com/count" async
     src="https://gc.zgo.at/count.v5.js"
     integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"
@@ -81,6 +83,7 @@
           <li><a href="#paths">Two codecs in one</a></li>
           <li><a href="#guess">Guess the next sample</a></li>
           <li><a href="#repeat">Voices repeat</a></li>
+          <li><a href="#stereo">Two sides</a></li>
         </ol>
         <p><a href="#playground">Playground</a></p>
       </nav>
@@ -318,6 +321,24 @@
       </div>
     </section>
 
+    <section class="demo" id="stereo" data-section="stereo">
+      <div class="text">
+        <h2>15. Two sides</h2>
+        <p>So far, everything has been one channel. Most music has two, left and right. Sending both as if they had nothing to do with each other would be a waste, because they're usually very alike.</p>
+        <p>So Opus mostly sends something else: what the two sides <strong>share</strong>, and the <strong>difference</strong> between them. Add the two and you get the left. Take one from the other and you get the right. The difference is usually much quieter, so it needs fewer bits.</p>
+        <p>When bits are short, Opus stops sending the difference, starting with the highest pitches. The shaded bands only get the shared part, and how loud it should be on each side. From that, Opus can <strong>recreate</strong> some of the difference, shown as hollow bars. Each sound is still in its place, but some of the detail that makes music feel wide is gone.</p>
+        <p class="hint">Put headphones on. The notes swap sides, each with an echo on the other. Play <em>Difference</em> by itself: the bass and the drum vanish, because they're the same on both sides.</p>
+        <p class="hint">Slide the bitrate down and watch the shaded part grow. The shaker stays on the right all the way down to 20 kb/s. At 16, Opus gives up on stereo, and everything moves to the middle.</p>
+        <details class="extra">
+          <summary>The technical bit</summary>
+          <p>Shared and difference are called mid and side. Sending only the shared part of a band is intensity stereo, and sending left and right as they are is dual stereo (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3">section 4.3</a>). Opus uses dual stereo for slices where the two sides have little in common.</p>
+          <p>The packet says which band intensity stereo starts at (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.3.3">section 4.3.3</a>). The left and right loudness of every band is always sent. In the other bands, an angle says how to share the strength out between mid and side.</p>
+          <p>The switch to one channel is this encoder's own choice, not part of the standard. It happens at about 17 kb/s for music. Below 32 kb/s it also makes the difference quieter, so the sides move closer together.</p>
+          <p>The speech path also sends mid and side. It guesses part of the side from the mid (<a href="https://www.rfc-editor.org/rfc/rfc6716#section-4.2.8">section 4.2.8</a>).</p>
+        </details>
+      </div>
+    </section>
+
     <section class="demo" id="playground" data-section="playground">
       <div class="text">
         <h2 id="playground-heading" tabindex="-1">Playground</h2>
@@ -345,7 +366,7 @@
       </div>
     </section>
 
-    <p class="next">That's Opus, from raw sound to packets and back. Still to come: stereo. Until then, try <a href="https://greeky.org/helpful-noise/">Helpful Noise</a> or <a href="https://greeky.org/colour-dots/">Colour Dots</a>.</p>
+    <p class="next">That's Opus, from raw sound to packets and back. If you liked this, try <a href="https://greeky.org/helpful-noise/">Helpful Noise</a> or <a href="https://greeky.org/colour-dots/">Colour Dots</a>.</p>
   </main>
 
   <footer class="site-footer">

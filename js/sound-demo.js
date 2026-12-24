@@ -7,11 +7,12 @@
 // A subclass lists its versions, charts and controls in its config, works out
 // the versions in `compute(settings)`, and draws in `show(result, colours)`.
 
+import { away } from "./away.js";
 import { load, plain, RATE, squeeze } from "./codec.js";
 import { colours } from "./charts.js";
 import { Demo, percent } from "./demo.js";
 import { allowSound, Player, readSound, record } from "./player.js";
-import { getSound, own, setOwnSound, soundKey, soundNow, SOUNDS } from "./sounds.js";
+import { getSound, MENU, own, setOwnSound, sidesNow, soundKey, soundNow, SOUNDS } from "./sounds.js";
 
 const RECORD_SECONDS = 5;
 const LIGHT = new Set(["at", "method", "volume", "band", "slow", "loud"]);  // these never change the sounds themselves
@@ -47,50 +48,24 @@ class NotYet {
   constructor(key, input, options, make) { Object.assign(this, { key, input, options, make }); }
 }
 
-/** A squeezed sound. Only for use in compute(), which is run again once it's ready. */
+/** A squeezed sound, in stereo if options.stereo. Only for use in compute(), which is run again once it's ready. */
 export function opus(sound, options) {
   const key = `opus ${soundKey(sound)} ${JSON.stringify(options)}`;
-  return remember(key, () => { throw new NotYet(key, soundNow(sound), options); });
+  return remember(key, () => { throw new NotYet(key, options.stereo ? sidesNow(sound) : soundNow(sound), options); });
 }
 
 /** Slow work done here, with a breath before each piece. Also only for use in compute(). */
 export const piece = (key, make) => remember(key, () => { throw new NotYet(key, null, null, make); });
 
-let worker, jobs = 0;
-const waiting = new Map();
-
-/** Squeeze on another thread. If the browser won't allow one, do it here. */
-async function squeezeAway({ key, input, options, make }) {
+/** Do what a NotYet asks for, and remember it. */
+async function getReady({ key, input, options, make }) {
   if (make) {
     await new Promise(r => setTimeout(r, 16));  // long enough for the page to draw and to notice a finger
     remember(key, make);
     return;
   }
-  let made;
-  try {
-    worker ??= startWorker();
-    made = await new Promise((done, failed) => {
-      waiting.set(++jobs, { done, failed });
-      worker.postMessage({ id: jobs, plain, input, options });
-    });
-  } catch {
-    made = squeeze(input, options);
-  }
+  const made = await away({ squeeze: input, options }, () => squeeze(input, options));
   remember(key, () => made);
-}
-
-function startWorker() {
-  const w = new Worker(new URL("./squeeze-worker.js", import.meta.url), { type: "module" });
-  w.onmessage = ({ data: { id, made, error } }) => {
-    const job = waiting.get(id);
-    waiting.delete(id);
-    if (made) job.done(made); else job.failed(new Error(error));
-  };
-  w.onerror = () => {  // it never started
-    for (const job of waiting.values()) job.failed(new Error("No worker"));
-    waiting.clear();
-  };
-  return w;
 }
 
 export class SoundDemo extends Demo {
@@ -117,7 +92,7 @@ export class SoundDemo extends Demo {
       return b;
     });
     this.buildControls([
-      { kind: "select", key: "sound", label: "Sound", options: Object.entries(SOUNDS).map(([k, s]) => [k, s.label]) },
+      { kind: "select", key: "sound", label: "Sound", options: (this.config.sounds ?? MENU).map(k => [k, SOUNDS[k].label]) },
       ...this.config.controls,
       { kind: "range", key: "at", label: "Moment", min: 0, max: 1, step: 0.0005,
         format: v => `${(v * this.seconds()).toFixed(2)} s` },
@@ -179,7 +154,7 @@ export class SoundDemo extends Demo {
     while (true) {
       try { return this.compute(wanted); } catch (e) {
         if (!(e instanceof NotYet)) throw e;
-        await squeezeAway(e);
+        await getReady(e);
         if (!still()) return null;
       }
     }
@@ -227,18 +202,21 @@ export class SoundDemo extends Demo {
     setTimeout(() => {
       if (this.playing && this.player.blocked) this.say("Your browser is blocking sound from this page. Check its autoplay setting for this site.");
     }, 1500);
-    let last = 0;
-    const step = now => {
-      if (!this.playing) return;
-      if (now - last > 90 && this.player.playing) {  // slow enough to read
-        last = now;
+    this.follow();
+  }
+
+  /** Keep the charts with the sound, about ten times a second: slow enough to read, and easy on batteries. */
+  follow() {
+    clearTimeout(this.following);
+    if (!this.playing) return;
+    this.following = setTimeout(() => requestAnimationFrame(() => {
+      if (this.playing && this.player.playing) {
         this.state.at = +this.player.position().toFixed(4);
-        this.controlFor.at.sync();
         this.draw();
+        this.controlFor.at.sync();  // after drawing, so that the page is only laid out once
       }
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+      this.follow();
+    }), 80);
   }
 
   cancelWait() {

@@ -68,8 +68,8 @@ class GuessSection extends SoundDemo {
 
 export class GuessNextSection extends GuessSection {
   compute({ sound, look }) {
-    const key = soundKey(sound), low = remember(`low ${key}`, () => toLow(soundNow(sound)));
-    const voice = remember(`low full ${key}`, () => toFull(low, 3));
+    const key = soundKey(sound), low = piece(`low ${key}`, () => toLow(soundNow(sound)));
+    const voice = piece(`low full ${key}`, () => toFull(low, 3));
     const wrong = guessWith(low, look), mistakes = toFull(wrong, 3);
     const guesses = voice.map((v, i) => v - mistakes[i]);
     return { versions: { voice, guesses, mistakes }, louder: { mistakes: turnedUp(mistakes, matching(mistakes, voice)) }, low, wrong };

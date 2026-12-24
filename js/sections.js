@@ -4,9 +4,9 @@ import { BANDS, RATE, SHARED, SLICE, sliceAt, toPitches, toSound } from "./codec
 import { bandAxis, bandX, BOTTOM, decibels, eachPitch, FOOT, heightOf, loudnessAxis, prepare, roundBelow, sideAxis, text,
   TOP, wave, waveAxis } from "./charts.js";
 import { number } from "./demo.js";
-import { bandFrom, bandLengths, bandSize, keepBiggest, loudnessOnly, match, pulsesFor, pulsesOnly, roundLoudness,
+import { bandFrom, bandLengths, bandSize, inOrder, keepBiggest, loudnessOnly, match, pulsesFor, pulsesOnly, roundLoudness,
   scaled, waysToPlace } from "./model.js";
-import { opus, remember, SoundDemo } from "./sound-demo.js";
+import { opus, piece, remember, SoundDemo } from "./sound-demo.js";
 import { soundKey, soundNow } from "./sounds.js";
 
 const RAW = RATE * 16;  // bits a second for one channel at 16 bits a sample
@@ -109,9 +109,12 @@ export class PitchSection extends SoundDemo {
   compute({ sound, kept }) {
     const original = soundNow(sound), slices = pitchesOf(sound);
     const keep = Math.max(1, Math.round(kept * SLICE));
-    const pitches = slices.map(s => keepBiggest(s, keep));
+    const pitchOrder = piece(`pitch order ${soundKey(sound)}`, () => slices.map(inOrder));
+    const cuts = Array.from({ length: Math.ceil(original.length / SLICE) }, (_, i) => original.subarray(i * SLICE, (i + 1) * SLICE));
+    const sampleOrder = piece(`sample order ${soundKey(sound)}`, () => cuts.map(inOrder));
+    const pitches = slices.map((s, i) => keepBiggest(s, keep, pitchOrder[i]));
     const samples = new Float32Array(original.length);
-    for (let i = 0; i < original.length; i += SLICE) samples.set(keepBiggest(original.subarray(i, i + SLICE), keep), i);
+    cuts.forEach((s, i) => samples.set(keepBiggest(s, keep, sampleOrder[i]), i * SLICE));
     return { versions: { original, pitches: toSound(pitches, original.length), samples }, slices, pitches, keep };
   }
 

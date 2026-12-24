@@ -1,6 +1,9 @@
 // The sounds to try things on: music made here in code, a public-domain voice,
-// and the reader's own. One channel, 48,000 samples a second, from -1 to 1.
+// and the reader's own. 48,000 samples a second, from -1 to 1.
+//
+// A sound is one channel. If it was made in stereo, its `sides` property holds [left, right].
 
+import { away } from "./away.js";
 import { RATE } from "./codec.js";
 
 export const SECONDS = 8;
@@ -36,14 +39,28 @@ function bandpass(centre, q) {
   };
 }
 
-/** Four bars of made-up music: plucked notes, a bass, a drum and a shaker. */
-function music() {
-  const out = new Float32Array(LENGTH), next = random(5);
-  const add = (at, seconds, f) => {
+/** One sound from a left and a right, keeping both. */
+export function fromSides(sides) {
+  const [left, right] = sides;
+  const mix = level(left.map((v, i) => (v + right[i]) / 2));
+  let peak = 1e-9;
+  for (const side of sides) for (const v of side) peak = Math.max(peak, Math.abs(v));
+  mix.sides = sides.map(side => side.map(v => (v * 0.7) / peak));
+  return mix;
+}
+
+/**
+ * Four bars of made-up music: plucked notes, a bass, a drum and a shaker. In stereo,
+ * the notes swap sides, each with an echo on the other, and the shaker is on the right.
+ */
+function music(stereo = false) {
+  const middle = new Float32Array(LENGTH), left = stereo && new Float32Array(LENGTH), right = stereo && new Float32Array(LENGTH);
+  const shaker = stereo ? new Float32Array(LENGTH) : middle, next = random(5);
+  const add = (out, at, seconds, f) => {
     const start = Math.round(at * RATE), n = Math.round(seconds * RATE);
     for (let i = 0; i < n; i++) out[(start + i) % LENGTH] += f(i / RATE) * Math.min(1, (n - i) / 400);
   };
-  const pluck = (step, at, loud, life, harmonics) => {
+  const pluck = (out, step, at, loud, life, harmonics) => {
     const f = 220 * 2 ** (step / 12), start = Math.round(at * RATE);
     for (let h = 1; h <= harmonics && f * h < 16000; h++) {
       // A dying note is a point going round a shrinking circle: turn and shrink
@@ -64,20 +81,24 @@ function music() {
   const chords = [[0, 3, 7, 12], [-4, 0, 3, 8], [3, 7, 10, 15], [-2, 2, 5, 10]];
   const order = [0, 2, 3, 1, 2, 3, 1, 2];
   chords.forEach((chord, bar) => {
-    order.forEach((n, i) => pluck(chord[n] + (i > 4 ? 12 : 0), bar * 2 + i * 0.25, i % 4 ? 0.3 : 0.42, 0.4, 14));
-    pluck(chord[0] - 24, bar * 2, 0.6, 0.8, 6);
-    pluck(chord[0] - 24, bar * 2 + 1.25, 0.45, 0.6, 6);
+    order.forEach((n, i) => pluck(stereo ? (i % 2 ? right : left) : middle, chord[n] + (i > 4 ? 12 : 0), bar * 2 + i * 0.25, i % 4 ? 0.3 : 0.42, 0.4, 14));
+    pluck(middle, chord[0] - 24, bar * 2, 0.6, 0.8, 6);
+    pluck(middle, chord[0] - 24, bar * 2 + 1.25, 0.45, 0.6, 6);
     for (let beat = 0; beat < 4; beat += 2) {  // a soft drum, falling in pitch
-      add(bar * 2 + beat / 2, 0.25, t => 0.75 * Math.exp(-t / 0.06) * Math.sin(2 * Math.PI * (48 * t + 5 * (1 - Math.exp(-t / 0.03)))));
+      add(middle, bar * 2 + beat / 2, 0.25, t => 0.75 * Math.exp(-t / 0.06) * Math.sin(2 * Math.PI * (48 * t + 5 * (1 - Math.exp(-t / 0.03)))));
     }
     // A shaker: bursts of noise around 7,000 Hz. They fall between the notes,
     // where they're easy to hear, soft and strong by turns. More than this gets annoying.
     for (let i = 0; i < 8; i++) {
       const loud = i % 2 ? SHAKER : SHAKER * 0.4, hiss = bandpass(7000, 0.9);
-      add(bar * 2 + i * 0.25 + 0.125, 0.12, t => loud * hiss(next() * 2 - 1) * Math.min(1, t / 0.012) * Math.exp(-t / 0.04));
+      add(shaker, bar * 2 + i * 0.25 + 0.125, 0.12, t => loud * hiss(next() * 2 - 1) * Math.min(1, t / 0.012) * Math.exp(-t / 0.04));
     }
   });
-  return level(out);
+  if (!stereo) return level(middle);
+  const late = Math.round(RATE * 0.375);
+  const mix = (near, far, shake) => near.map((v, i) =>
+    middle[i] + 0.72 * v + 0.28 * far[i] + 0.25 * far[(i - late + LENGTH) % LENGTH] + shake * shaker[i]);
+  return fromSides([mix(left, right, 0.1), mix(right, left, 0.9)]);
 }
 
 /**
@@ -102,8 +123,9 @@ function taps() {
 
 const made = {};
 export const SOUNDS = {
-  music: { label: "Music, made in code", make: async () => music() },
-  taps: { label: "Sharp taps, made in code", make: async () => taps() },
+  music: { label: "Music, made in code", compose: () => music() },
+  wide: { label: "Music, in stereo", compose: () => music(true) },
+  taps: { label: "Sharp taps, made in code", compose: () => taps() },
   voice: {
     label: "A voice",
     make: async () => {
@@ -116,6 +138,9 @@ export const SOUNDS = {
   },
 };
 
+/** What most sections offer. They work on one channel. */
+export const MENU = ["music", "taps", "voice"];
+
 // The reader's own sound, shared by the sections that take one, until the page closes.
 export const own = { count: 0, listeners: [] };
 export function setOwnSound(samples) {
@@ -124,11 +149,24 @@ export function setOwnSound(samples) {
   own.listeners.forEach(f => f());
 }
 
+const making = {};
+async function compose(name) {
+  const { samples, sides } = await away({ make: name }, () => {
+    const samples = SOUNDS[name].compose();
+    return { samples, sides: samples.sides };
+  });
+  if (sides) samples.sides = sides;
+  return samples;
+}
+
 /** Make or fetch a sound. Once done, `soundNow` has it at once. */
 export async function getSound(name) {
-  return (made[name] ??= await SOUNDS[name].make());
+  return (made[name] ??= await (making[name] ??= SOUNDS[name].compose ? compose(name) : SOUNDS[name].make())
+    .finally(() => delete making[name]));
 }
 export const soundNow = name => made[name];
+/** Its left and right. The same twice, if it was never in stereo. */
+export const sidesNow = name => made[name].sides ?? [made[name], made[name]];
 
 /** A name for a sound's exact contents, for remembering results made from it. */
 export const soundKey = name => (name === "own" ? `own${own.count}` : name);

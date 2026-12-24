@@ -10,18 +10,23 @@ import { PacketDemo, PACKET_HTML, PACKET_READOUT } from "./packet-demo.js";
 import { LEAST, MOST, Playground, SIZES } from "./playground.js";
 import { RangeDemo } from "./range-demo.js";
 import { LostSection, SmearSection } from "./repair-sections.js";
+import { StereoSection } from "./stereo-section.js";
 import { GuessNextSection, PathSection, RepeatSection } from "./speech-sections.js";
 import { BandSection, HoleSection, PitchSection, PulseSection, RawSection, ShareSection, SliceSection } from "./sections.js";
 
 // Small steps at low bitrates, where the ear can tell, and bigger ones higher up.
+/** A slider that stops at these bitrates only. */
+const bitrates = values => ({
+  kind: "range", key: "bitrate", label: "Bitrate", min: 0, max: values.length - 1,
+  toSlider: v => values.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(values[best] - v) ? i : best), 0),
+  fromSlider: i => values[i],
+  format: v => `${v} <abbr title="Kilobits a second: thousands of bits for each second of sound">kb/s</abbr>`,
+});
 /** `by` is the gap between bitrates. Without it, gaps grow with the bitrate. */
 const bitrate = (min, max, by) => {
   const values = [];
   for (let v = min; v <= max; v += by ? by : v < 32 ? 1 : v < 64 ? 2 : v < 128 ? 4 : 8) values.push(v);
-  const nearest = v => values.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(values[best] - v) ? i : best), 0);
-  return { kind: "range", key: "bitrate", label: "Bitrate", min: 0, max: values.length - 1,
-    toSlider: nearest, fromSlider: i => values[i],
-  format: v => `${v} <abbr title="Kilobits a second: thousands of bits for each second of sound">kb/s</abbr>` };
+  return bitrates(values);
 };
 const start = { sound: "music", at: 0.3013, volume: 0.5 };
 const dB = `<abbr title="Decibels, a scale for loudness. 10 fewer sounds about half as loud. Here 0 is about the loudest a single pitch can be">dB</abbr>`;
@@ -155,6 +160,16 @@ const SECTIONS = {
     readout: [["kind", "This slice is"], ["pitch", "Cycles a second"], ["one", "Power left, 1 guess"], ["two", "Power left, 2 guesses"]],
     own: true,
     state: { ...start, sound: "voice", at: 0.1454, method: "voice", bitrate: 20, loud: true },
+  },
+  stereo: {
+    type: StereoSection,
+    sounds: ["wide"],
+    versions: { original: "Original", opus: "Opus", shared: "Shared", difference: "Difference" },
+    charts: [{ name: "stereo", side: `Loudness, in ${dB}. Same scale as section 3`, label: "How loud the shared part and the difference are in each band, with the bands where no difference is sent shaded", caption: `<span class="key accent"></span>Shared <span class="key second"></span>Difference <span class="key second hollow"></span>Recreated` }],
+    controls: [bitrates([12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160])],
+    readout: [["sent", "Slice sent as"], ["alone", "Shaded bands"], ["rate", "Real bitrate"]],
+    own: true,
+    state: { ...start, sound: "wide", at: 0.301, method: "opus", bitrate: 32 },
   },
   playground: {
     type: Playground,
