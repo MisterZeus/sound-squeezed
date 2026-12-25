@@ -25,13 +25,17 @@ export function range(parent, state, d, onInput) {
     <output for="${id}"></output>`;
   const input = row.querySelector("input");
   const out = row.querySelector("output");
+  const show = () => {
+    out.innerHTML = format(state[key]);
+    input.setAttribute("aria-valuetext", out.textContent);  // the value shown, not the slider's position
+  };
   const sync = () => {
     input.value = toSlider(state[key]);
-    out.innerHTML = format(state[key]);
+    show();
   };
   input.addEventListener("input", () => {
     state[key] = fromSlider(+input.value);
-    out.innerHTML = format(state[key]);
+    show();
     onInput(key);
   });
   sync();
