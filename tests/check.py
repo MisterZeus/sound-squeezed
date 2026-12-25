@@ -583,6 +583,20 @@ def bitrate_slider_is_finer_low_down(b):
 
 
 @check
+def sliders_say_what_they_show(b):
+    """Screen readers should hear the value on show, not the slider's own position."""
+    page = b.open()
+    visit(page, "raw")
+    wrong = """() => [...document.querySelectorAll('input[type=range]')].filter(i =>
+      i.getAttribute('aria-valuetext') !== i.parentElement.querySelector('output').textContent).map(i => i.id)"""
+    assert page.locator("input[type=range]").count() > 20 and not page.evaluate(wrong), page.evaluate(wrong)
+    page.evaluate("""() => document.querySelectorAll('input[type=range]').forEach(i => {
+      i.value = (+i.min + +i.max) / 2; i.dispatchEvent(new Event('input')); })""")
+    page.wait_for_timeout(1500)
+    assert not page.evaluate(wrong), page.evaluate(wrong)
+
+
+@check
 def sliders_stay_free(b):
     """The page shouldn't freeze while a new bitrate is worked out, even on something four times slower."""
     page = b.open()
