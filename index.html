@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sound, Squeezed: an interactive guide to the Opus codec</title>
   <meta name="description" content="Follow a sound through the Opus codec, step by step: an interactive guide in plain English, running the real encoder in your browser.">
+  <!-- Before the policy: Chrome requests nothing below it until csp-report.js has run. -->
+  <link rel="stylesheet" href="style.css">
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://gc.zgo.at; style-src 'self'; img-src 'self' data: https://greeky.goatcounter.com; connect-src 'self' https://greeky.report-uri.com https://greeky.goatcounter.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
   <script type="text/json" id="csp-report-uri">
@@ -22,7 +24,6 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="A long sound wave squeezed into a small row of blocks, beside the title Sound, Squeezed">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css">
   <!-- Every module main.js leads to, so they download together. Add new ones here. -->
   <link rel="modulepreload" href="js/abbr-tips.js">
   <link rel="modulepreload" href="js/address.js">
