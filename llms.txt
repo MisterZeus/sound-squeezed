@@ -9,6 +9,6 @@ Each section has a live demo that can be played. It covers raw samples, slices (
 - [Sound, Squeezed](https://greeky.org/sound-squeezed/): The page itself.
 - [Source code](https://github.com/MisterZeus/sound-squeezed): GitHub repository.
 
-## Optional
+## More from Greeky
 
-- [Greeky's other tools](https://greeky.org/llms.txt)
+- [Greeky's other tools and guides](https://greeky.org/llms.txt): The full list, with a short description of each.
